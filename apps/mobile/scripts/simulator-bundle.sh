@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# simulator-bundle.sh -- put this checkout's JavaScript into a copy of a simulator app built before, naming the copy on its last line.
+# simulator-bundle.sh -- put this checkout's JavaScript into a copy of a simulator app built before, its share extension's too, naming the copy on its last line.
 #
 # Usage: scripts/simulator-bundle.sh <base .app> <output .app>
 #
@@ -9,8 +9,11 @@
 # as `main.jsbundle` and `assets/`, as Xcode's own bundle phase does
 # (`expo export:embed`). The base must have been built from the same native
 # sources, which `fingerprint.config.js` hashes, or the bundle names a native
-# module the app lacks and the app dies at launch or draws blanks. The copy
-# is signed ad hoc again, keeping the base's entitlements, since the App
+# module the app lacks and the app dies at launch or draws blanks. The share
+# extension's own entry (`share.ts`) is bundled the same way into the
+# extension inside the copy, as its `share.jsbundle`, where the base has an
+# extension drawn with React Native. The extension and then the copy are
+# signed ad hoc again, each keeping the base's entitlements, since the App
 # Group and the Keychain groups are read from them.
 set -euo pipefail
 
@@ -39,6 +42,15 @@ rm -rf "$output/assets"
 cd "$APP_DIRECTORY"
 pnpm exec expo export:embed --platform ios --dev false --bytecode \
     --bundle-output "$output/main.jsbundle" --assets-dest "$output" >&2
+
+# Note that a base built before the extension drew with React Native has no bundle of its own to replace, and keeps its extension as it is.
+share_extension="$output/PlugIns/ShareExtension.appex"
+if [[ -f "$share_extension/share.jsbundle" ]]; then
+    rm -rf "$share_extension/assets"
+    pnpm exec expo export:embed --entry-file share.ts --platform ios --dev false --bytecode \
+        --bundle-output "$share_extension/share.jsbundle" --assets-dest "$share_extension" >&2
+    codesign --force --sign - --preserve-metadata=entitlements,identifier,flags "$share_extension" >&2
+fi
 
 codesign --force --sign - --preserve-metadata=entitlements,identifier,flags "$output" >&2
 
