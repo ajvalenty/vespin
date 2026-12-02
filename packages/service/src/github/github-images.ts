@@ -1,26 +1,3 @@
-/**
- * github-images.ts -- one image GitHub's rendering of a pull request names, read for the window on the App's token: an upload re-signed by its asset's id, a file of the agent's own repository through its contents, or a public image on GitHub's own image proxy, as ReviewStage/stage's image proxy reads them.
- *
- * GitHub's rendering signs a private repository's uploads for about five
- * minutes, and names a public one at an address only a browser signed in
- * to GitHub may read, so neither is read as GitHub spelled it. An upload is
- * read by its asset's id alone (`@repo/features/github-image`): GitHub
- * renders a one-line image of that asset in the agent's repository on the
- * App's token for it, which answers a freshly signed address, and the image
- * is read from there only where that address names the very asset asked
- * for. A file of a repository is read through the repository's contents
- * as its raw bytes on the token, only where the repository is the agent's
- * own, which is the one the token reaches, and as the type its extension
- * names, since GitHub serves it under a type of its own. A public image on
- * GitHub's image proxy is read as it stands. Neither the upload's read nor
- * the proxy's carries the token: a signed address is its own key, and
- * GitHub's image proxy needs none.
- *
- * Only an image of the types the window draws, within the bound, is
- * answered; anything else is none, and the window draws its link instead.
- * The signed address is never answered nor logged.
- */
-
 import {
   GITHUB_IMAGE_BOUNDS,
   GITHUB_IMAGE_SOURCE,
@@ -44,10 +21,8 @@ import {
   repositoryParts,
 } from "./github-app.js";
 
-/** What a read of an image fails with: GitHub's API as `@repo/github` says, or an image address that did not answer. */
 type ImageReadFailure = GitHubFailure | GitHubUnavailable;
 
-/** An image read for the window: its bytes and the type GitHub served them as. */
 export interface ReadImage {
   readonly bytes: Uint8Array;
   readonly contentType: GitHubImageType;
@@ -57,7 +32,6 @@ const IMAGE_TYPES: ReadonlyMap<string, GitHubImageType> = new Map(
   Object.values(GITHUB_IMAGE_TYPE).map((type) => [type, type]),
 );
 
-/** The first image address GitHub's rendering of a line names, its entities read back. */
 const RENDERED_SOURCE = /<img\b[^>]*?\ssrc="([^"]+)"/iu;
 
 const ENTITIES = new Map([
@@ -72,10 +46,8 @@ const ENTITY = /&(?:amp|lt|gt|quot|#39);/gu;
 
 const ASCII = new TextEncoder();
 
-/** The media type GitHub serves a repository's file as when asked for its raw bytes, whatever the file holds. */
 const RAW_CONTENTS = "application/vnd.github.raw";
 
-/** The bytes each type's file opens with, or for an SVG holds anywhere, which a repository's file must show to be read as it. */
 const SIGNATURES: ReadonlyMap<GitHubImageType, (bytes: Uint8Array) => boolean> = new Map([
   [
     GITHUB_IMAGE_TYPE.PNG,
@@ -89,7 +61,6 @@ const SIGNATURES: ReadonlyMap<GitHubImageType, (bytes: Uint8Array) => boolean> =
       opensWith(bytes, [...ASCII.encode("RIFF")]) &&
       opensWith(bytes.subarray(8), [...ASCII.encode("WEBP")]),
   ],
-  // Note that an SVG may open with a declaration and comments of any length, so the whole file, within the bound, is read.
   [GITHUB_IMAGE_TYPE.SVG, (bytes) => new TextDecoder().decode(bytes).includes("<svg")],
 ]);
 
@@ -97,21 +68,14 @@ function opensWith(bytes: Uint8Array, opening: readonly number[]): boolean {
   return opening.every((byte, at) => bytes[at] === byte);
 }
 
-/** The media type an answer's `content-type` names, its parameters left off. */
 function mediaTypeOf(header: string | undefined): string {
   return header?.split(";")[0]?.trim().toLowerCase() ?? "";
 }
 
-/** The type an answer's `content-type` names, where it is one the window draws. */
 function imageTypeOf(header: string | undefined): GitHubImageType | undefined {
   return IMAGE_TYPES.get(mediaTypeOf(header));
 }
 
-/**
- * A freshly signed address for the upload, as GitHub renders a one-line
- * image of it in the repository on the token; none where GitHub renders
- * no image of it, or names any other.
- */
 function signedUploadOf(
   bearer: GitHubBearer,
   fullName: string,
@@ -133,7 +97,6 @@ function signedUploadOf(
         ? Option.some(address)
         : Option.none<string>();
     }),
-    // Note that GitHub refusing the render is no image rather than a failure, as any answer but one it could not give.
     Effect.catchTags({
       GitHubNotFound: () => Effect.succeed(Option.none<string>()),
       GitHubForbidden: () => Effect.succeed(Option.none<string>()),
@@ -143,18 +106,12 @@ function signedUploadOf(
   );
 }
 
-/** The image bytes read, as the type named, where there are some within the bound. */
 function imageWithin(buffer: ArrayBuffer, contentType: GitHubImageType): Option.Option<ReadImage> {
   return buffer.byteLength === 0 || buffer.byteLength > GITHUB_IMAGE_BOUNDS.MAX_BYTES
     ? Option.none()
     : Option.some({ bytes: new Uint8Array(buffer), contentType });
 }
 
-/**
- * The image at an address, read with no credential, where it is one the
- * window draws within the bound. Note that the address is a signed upload or
- * GitHub's image proxy, never the REST API, so it goes around `@repo/github`.
- */
 function imageAt(
   address: string,
 ): Effect.Effect<Option.Option<ReadImage>, GitHubUnavailable, HttpClient.HttpClient> {
@@ -187,13 +144,6 @@ function imageAt(
   );
 }
 
-/**
- * A file of the agent's own repository, its raw bytes read through the
- * repository's contents on the token, as the type its extension names where
- * its bytes show that type's signature; none for a file whose bytes are some
- * other kind, and none for a file of any other repository, which is never
- * asked for.
- */
 function repositoryFile(
   bearer: GitHubBearer,
   fullName: string,
@@ -216,14 +166,12 @@ function repositoryFile(
         const headers = answer.headers;
         const length = Number(headers["content-length"] ?? "0");
 
-        // Note that GitHub serves the raw bytes under its own type, so a JSON answer, a directory's listing, is no image.
         if (mediaTypeOf(headers["content-type"]) !== RAW_CONTENTS) {
           return Effect.succeed(Option.none<ReadImage>());
         }
 
         if (length > GITHUB_IMAGE_BOUNDS.MAX_BYTES) return Effect.succeed(Option.none<ReadImage>());
 
-        // Note that a body that fails partway, a connection dropped after its headers, is no image, as one off the type is.
         return readStream(answer).pipe(
           Effect.flatMap((body) =>
             Effect.tryPromise(() => new Response(body).arrayBuffer()).pipe(
@@ -247,13 +195,6 @@ function repositoryFile(
   );
 }
 
-/**
- * The image GitHub's rendering of a pull request in the repository names:
- * an upload re-signed on the token and read from its signed address, a file
- * of that repository read through its contents on the token, or a public
- * image read as it stands; none where GitHub answers none of the types the
- * window draws within the bound.
- */
 export const githubImage = /* @__PURE__ */ Effect.fn("web/githubImage")(function* (
   bearer: GitHubBearer,
   fullName: string,
