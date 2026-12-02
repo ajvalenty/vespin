@@ -1,18 +1,3 @@
-/**
- * api-key-launch.ts -- the credential a launch of a harness that only an API key pays for starts with: the account's key for the provider, declared as the harness takes it, or none on a Mac's own sign-in.
- *
- * Cursor's and Gemini's launches share it (`cursor-sessions.ts`,
- * `gemini-sessions.ts`): each turn of a cloud agent is paid by the
- * account's key for the provider, which the launch declares as a fixed
- * credential (`RunnerCredential`), a placeholder in the runner's
- * environment and the key swapped in at the sandbox's firewall. Which
- * variable, host, header, and slot carry it is the harness's own (`wire`).
- * A key gone or unreadable refuses the launch, saying which, but on a
- * Preview whose admin set a stand-in key (`accounts/own-api-key.ts`). A local agent
- * runs on its Mac's own sign-in (`AGENT_PAYER.MAC_SIGN_IN`), so its launch
- * declares none.
- */
-
 import type { Agent } from "@repo/database/models/agent-store";
 import { PROVIDER_KEY_UNREADABLE } from "@repo/database/models/provider-key-seal";
 import { AGENT_PAYER } from "@repo/features/agent-wire";
@@ -25,13 +10,6 @@ import { KEY_REFUSAL } from "../sessions/agent-sessions.js";
 import { launchPayerOf } from "./agent-runtime-choice.js";
 import type { HarnessLaunch } from "./runner-sessions.js";
 
-/**
- * The account's key for the provider as the agent's launch starts with it:
- * none on a device, whose harness runs on the Mac's own sign-in; else the
- * key the launch chose (`launchPayerOf`), declared by `wire`; a Preview's
- * stand-in where the key is gone or unreadable (`accounts/own-api-key.ts`);
- * refused where neither is.
- */
 export const apiKeyLaunch = (
   userId: string,
   agent: Agent,

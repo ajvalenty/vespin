@@ -1,30 +1,3 @@
-/**
- * claude-code-sessions.ts -- a coding agent's sessions on Claude Code: the runner in its Claude Code mode, launched on the account's setup-token.
- *
- * The `claude_code` implementation of `AgentSessions`
- * (`sessions/agent-sessions.ts`), on the launch machinery every native
- * harness shares (`runner-sessions.ts`). What is Claude Code's own: the
- * runner's config names the image's `claude` and appends our coder
- * instructions to Claude Code's prompt; a local agent's launch runs on its
- * machine's own login and carries no credential (`AGENT_PAYER.MAC_SIGN_IN`);
- * a cloud agent's chooses who pays for
- * the agent's turns and records it on its row (`launchPayerOf`): the first of
- * the account's subscriptions with room, whose token, opened from its sealed
- * `claude_setup_token` row, is the launch's credential, or, where none has
- * room, the account's API key opened as `ANTHROPIC_API_KEY`, never both, since
- * the CLI prefers the key and bills it without a word where both are set;
- * where neither pays, the plan is refused in its own words, the row gone,
- * refused, unreadable, or at a limit whose named reset is still ahead; the
- * launch declares the credential, which the agent's machine
- * hands over (`launchCredential`): held at a sandbox's firewall, the CLI's
- * variable carrying a placeholder minted for the launch; and every message to a running runner
- * goes behind a `model` line with the agent's model, effort, and fast mode
- * as they stand: a fast version runs its base model with Claude Code's own
- * fast mode on, which Anthropic bills to the account's usage credits. The
- * CLI's own session id is the conversation's `native_session`, which the
- * events route records from the runner's `init`, and a relaunch resumes.
- */
-
 import { CLAUDE_EXECUTABLE } from "@repo/agent-runner/pins";
 import {
   type ClaudeCodeConfig,
@@ -69,16 +42,8 @@ import {
 } from "./runner-sessions.js";
 import type { NativeSessions } from "./runtime-sessions.js";
 
-/** Anthropic's API: the one host the CLI sends its credential to, in either mode (CLI 2.1.304, as its requests were recorded). */
 const ANTHROPIC_API = "api.anthropic.com";
 
-/**
- * How the CLI sends each credential: the variable it reads it from, the
- * header it sends it in, named in lower case, and what goes ahead of it
- * there, as CLI 2.1.304's requests were recorded: the setup-token as a
- * bearer, and an API key in Anthropic's own `x-api-key`, each sent whole,
- * whatever its shape, so a placeholder keeps the CLI in its mode.
- */
 const CLI_CREDENTIAL = {
   PLAN: { variable: RUNNER_ENV.CLAUDE_TOKEN, header: "authorization", scheme: BEARER_PREFIX },
   API_KEY: { variable: RUNNER_ENV.API_KEY, header: "x-api-key", scheme: "" },
@@ -86,17 +51,6 @@ const CLI_CREDENTIAL = {
 
 type CliCredential = (typeof CLI_CREDENTIAL)[keyof typeof CLI_CREDENTIAL];
 
-/**
- * The credential as a launch declares it: read from the CLI's variable, sent
- * to Anthropic's API in the CLI's header, and fixed for the launch. The
- * agent's machine hands it over (`AgentMachineService`'s
- * `deliverCredentials`): a host, which has no firewall of ours, puts it in
- * the variable itself; a sandbox puts a placeholder minted for the launch
- * there, which keeps the CLI in the same mode, and its firewall sets the
- * real value in its place on requests to Anthropic's API that carry the
- * placeholder in the CLI's header, so the credential never enters the
- * sandbox.
- */
 function launchCredential(
   sent: CliCredential,
   credential: Redacted.Redacted<string>,
@@ -116,25 +70,15 @@ function launchCredential(
   };
 }
 
-/** A local agent's launch, on its machine's own Claude Code login: no credential of the account's. */
 const ON_MACHINE_LOGIN: HarnessLaunch = { env: {} };
 
-/** The effort the CLI takes for the agent's own, where it names one of the SDK's. */
 function effortOf(effort: string): Effort | undefined {
   return Object.values(EFFORT).find((level) => level === effort);
 }
 
-/** Claude Code as the shared launch drives it, for one account (`HARNESS_ADAPTERS`). */
 export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter {
   const { userId } = options;
 
-  /**
-   * The setup-token's row of the subscription named, the account's first
-   * where none is, where its plan may pay: refused in the
-   * plan's words where it is gone, refused, or at a limit whose named reset
-   * is still ahead. A launch and every message to a live runner ask it, so a
-   * plan another agent's turn found refused stops this agent's too.
-   */
   const standingPlan = Effect.fnUntraced(function* (subscriptionId: string | undefined) {
     const rows = (yield* listProviderKeyRows(userId, PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN)).filter(
       (each) => each.provider === PROVIDER_KEY_PROVIDER.ANTHROPIC,
@@ -170,7 +114,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
     return row;
   });
 
-  /** Who pays for the agent's turns and on which subscription, as its latest launch chose them; none for an agent from before payers were. */
   const recordedPayer = (agent: Agent) =>
     Effect.map(readAgentRouting(userId, agent.id), (routing) => ({
       payer: Option.getOrUndefined(Option.flatMapNullishOr(routing, (row) => row.payer)),
@@ -179,7 +122,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
       ),
     }));
 
-  /** The deployment's ring, which every sealed credential opens under. */
   const keyRing = Effect.gen(function* () {
     const environment = yield* HostedEnvironment;
     const ring = environment.providerKeyEncryptionKeys;
@@ -192,13 +134,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
     return parsed.success;
   });
 
-  /**
-   * The account's Anthropic API key the launch chose opened, as the CLI's documented
-   * `ANTHROPIC_API_KEY` (https://code.claude.com/docs/en/agent-sdk/quickstart),
-   * for a launch the starter's key pays for, or a Preview's stand-in where
-   * that key is gone or unreadable (`accounts/own-api-key.ts`); refused
-   * where neither is.
-   */
   const apiKeyCredential = Effect.fnUntraced(function* (keyId: string | undefined) {
     const environment = yield* HostedEnvironment;
     const key = yield* ownApiKeyOf(userId, PROVIDER_KEY_PROVIDER.ANTHROPIC, environment, keyId);
@@ -217,7 +152,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
     return launchCredential(CLI_CREDENTIAL.API_KEY, key);
   });
 
-  /** The CLI's credential and the variable it is read from: the plan token opened of the subscription the launch chose. */
   const planCredential = Effect.fnUntraced(function* (subscriptionId: string | undefined) {
     const ring = yield* keyRing;
     const row = yield* standingPlan(subscriptionId);
@@ -253,7 +187,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
       const model = providerModelOf(agent.model);
 
       if (model === undefined) return yield* Effect.fail(new LaunchRefused({ reason: "model" }));
-      // Note that a device whose runner reads no mode would run one that asks with full access, so it is refused rather than run unasked.
       const mode = launchPermissionMode(agent);
 
       if (mode !== undefined && !layout.permissionModes) {
@@ -261,12 +194,8 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
       }
 
       const effort = effortOf(agent.effort);
-      // Note that the launch chose and recorded who pays before its config is written.
       const { payer } = yield* recordedPayer(agent);
 
-      // Note that an agent paid by an API key keeps the main conversation's prompt cache for an hour rather than the
-      // CLI's default five minutes, its subagents left on that default, because a turn resumed within the hour then
-      // reads its prefix rather than writing it again; a Claude subscription already caches for an hour there.
       const cacheHour = payer === AGENT_PAYER.API_KEY;
 
       const written: ClaudeCodeConfig = {
@@ -288,7 +217,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
         ...(layout.installedSkills === undefined
           ? undefined
           : { installedSkills: layout.installedSkills }),
-        // Note that the agent's mode and its starter's always-allowed commands are read at each launch, so a change reaches it from its next turn.
         ...mode,
         ...(yield* launchAllowedCommands(agent, mode)),
       };
@@ -296,12 +224,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
       return written;
     });
 
-  // The agent's model, effort, and fast mode as they stand go ahead of every message, which a change since the launch takes effect from.
-  // Note that the subscription the runner launched on is asked first, so a message to a live runner on a refused or limited plan is
-  // refused as a launch would be, unless another payer has room (`roomAfterLimit`), as the turn's relaunch on that payer would
-  // choose it, which the message then reaches; a runner idle on another credential than a launch would now choose is launched
-  // again before it gets here (`staleWarm`); an agent on its API key or its machine's own login has no plan to ask, and its runner
-  // holds what it launched with.
   const ahead = (agent: Agent) => {
     const effort = effortOf(agent.effort);
     const model = providerModelOf(agent.model);
@@ -337,7 +259,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
   return {
     harness: RUNNER_HARNESS.CLAUDE_CODE,
     sessionsOnDisk: true,
-    // Note that a launch carries one credential alone, the key or the plan's token, because the CLI prefers the key where both are set.
     launch: (agent) =>
       Effect.gen(function* () {
         const turn = yield* launchPayerOf(userId, agent, MODEL_PROVIDER.ANTHROPIC);
@@ -355,7 +276,6 @@ export function claudeCodeAdapter(options: RunnerSessionsOptions): LaunchAdapter
   };
 }
 
-/** The sessions for one account, over the calling fiber's services: what `HARNESS_ADAPTERS` builds in production, as tests and `local-agent.ts` reach it. */
 export const claudeCodeSessions = <Turn extends SessionTurn = SessionTurn>(
   options: RunnerSessionsOptions,
 ): Effect.Effect<NativeSessions<Turn>, never, RunnerServices> =>
