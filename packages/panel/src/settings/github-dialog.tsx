@@ -36,20 +36,6 @@ import { confirmFailure, refusedShown } from "../failure-report.js";
 import { useOpenLink } from "../tasks/use-open-link.js";
 import { useAnnounceShown } from "../use-announce-shown.js";
 
-/**
- * github-dialog.tsx -- Settings › Profile › GitHub personal access token: the member's own classic token, added in a dialog, described on its row, and removed from its ⋯.
- *
- * The dialog holds the paste alone, setup's own (`GitHubTokenPaste`), whose first step
- * opens GitHub's page for a new classic token in the browser. A saved token is told in
- * the row's description (`TokenFacts`), and Disconnect, which asks first
- * (`useGitHubTokenDisconnect`), stands in the row's ⋯. Every
- * refusal and status says what to do next, in a line.
- *
- * The token stands in the open field alone, is sent once as it is pasted or on Enter, and is
- * cleared as soon as the service keeps it; the service never answers one.
- */
-
-/** What the token's paste says: its steps, its field, and the check while a save is out. */
 const PASTE_WORDS = {
   CREATE: "Create a classic token",
   OPEN: "Open GitHub",
@@ -62,7 +48,6 @@ const LINE = {
   REMOVE_FAILED: "The token could not be removed. Try again.",
 } as const;
 
-/** Why a save kept nothing, and what to do next, as one short line. */
 function rejectionLabel(rejection: GitHubTokenRejection): ReactNode {
   switch (rejection) {
     case GITHUB_TOKEN_REJECTION.FINE_GRAINED:
@@ -78,7 +63,6 @@ function rejectionLabel(rejection: GitHubTokenRejection): ReactNode {
   }
 }
 
-/** A saved token's status where it is not in use, and what to do about it, as one short line. */
 function statusLabel(status: GitHubTokenStatus): string | undefined {
   switch (status) {
     case GITHUB_TOKEN_STATUS.VERIFIED:
@@ -90,7 +74,6 @@ function statusLabel(status: GitHubTokenStatus): string | undefined {
   }
 }
 
-/** A problem said in the attention tint, announced as it lands. */
 function Problem({ children }: { children: string }): React.JSX.Element {
   useAnnounceShown(ANNOUNCE.ALERT, children);
 
@@ -99,10 +82,6 @@ function Problem({ children }: { children: string }): React.JSX.Element {
   );
 }
 
-/**
- * What tells a saved token apart, as one sentence with no dots: whose it is,
- * the end of it, and when it expires, then its status where it is not in use.
- */
 export function TokenFacts({ token }: { token: GitHubTokenSummary }): React.JSX.Element {
   const status = statusLabel(token.status);
   const expiry = token.expiresAt === null ? "" : `, expires ${dayText(token.expiresAt)}`;
@@ -115,7 +94,6 @@ export function TokenFacts({ token }: { token: GitHubTokenSummary }): React.JSX.
   );
 }
 
-/** The saved token's removal, as Disconnect's question holds its own mutation over it, answered as that question reads it. */
 const TOKEN_REMOVE_MUTATION = mutationOptions({
   mutationKey: [ACT_KIND.GITHUB_TOKEN_REMOVE],
   mutationFn: (): Promise<ActionResult> =>
@@ -130,11 +108,6 @@ const TOKEN_REMOVE_MUTATION = mutationOptions({
       }),
 });
 
-/**
- * The saved token's Disconnect, which asks first, as every connection in
- * Settings ends: the act for the row's ⋯ and the question it opens at the
- * foot of the page.
- */
 export function useGitHubTokenDisconnect() {
   const removing = useMutation(TOKEN_REMOVE_MUTATION);
 
@@ -173,11 +146,6 @@ export function useGitHubTokenDisconnect() {
   };
 }
 
-/**
- * Sends a pasted token once, answering why GitHub or the service kept
- * nothing, or nothing where the token was kept. Note that a paste no token
- * could be is answered as GitHub's invalid one, unsent.
- */
 export function useGitHubTokenSave(): (pasted: string) => Promise<ReactNode> {
   const { mutateAsync: sendGithubTokenSave } = useMutation(actMutation(ACT_KIND.GITHUB_TOKEN_SAVE));
 
@@ -193,21 +161,11 @@ export function useGitHubTokenSave(): (pasted: string) => Promise<ReactNode> {
           });
 }
 
-/**
- * A classic token's paste, setup's and the dialog's alike, drawn as an
- * agent key's is: two steps, making the token on GitHub's own page and
- * pasting it. The first checks off once its link is opened; the second is
- * the field, which a paste saves as it lands, as Enter saves what was typed,
- * saying it checks the token while the save is out and why one kept nothing
- * under it, the paste kept. The token leaves the field as soon as it is kept.
- */
 export function GitHubTokenPaste({
   field,
   onSave,
 }: {
-  /** The way to the field, for a surface that hands it focus. */
   field?: React.RefObject<HTMLInputElement | null> | undefined;
-  /** Saves the token, answering why it was refused, or nothing where it was kept. */
   onSave: (token: string) => Promise<ReactNode>;
 }): React.JSX.Element {
   const openLink = useOpenLink();
@@ -225,7 +183,6 @@ export function GitHubTokenPaste({
       setSaving(false);
       setProblem(refused);
 
-      // Kept: the token leaves the field, and the surface draws the service's word for it.
       if (refused === undefined) setPasted("");
     });
   };
@@ -256,21 +213,11 @@ export function GitHubTokenPaste({
   );
 }
 
-/**
- * The dialog the Profile row's Add opens: setup's token paste, closed once
- * the token is kept. Note that its foot holds Cancel alone, never Done,
- * because the paste saves from the field and the dialog closes itself once
- * the token is kept, so its one way out keeps nothing: a token GitHub
- * rejected, or one typed and not yet sent, is left unsaved. While a save is
- * out the dialog is held, Cancel stilled and a dismissal let go, since the
- * token may yet be kept after it closed.
- */
 export function GitHubTokenDialog({
   open,
   onClose,
   onExited,
 }: {
-  /** Whether the card stands; falling, it fades out, then tells its owner it is gone. */
   open: boolean;
   onClose: () => void;
   onExited: () => void;

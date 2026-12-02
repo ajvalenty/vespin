@@ -33,24 +33,6 @@ import { confirmFailure } from "../failure-report.js";
 import { useInvitees, useSignedIn } from "../invitees.js";
 import { replayMaskedError } from "./marks.js";
 
-/**
- * invite-dialog.tsx -- Members' Invite: the card that invites one address or several, as a member or, for the owner, an admin.
- *
- * The addresses are typed or pasted into one field of chips (`invitees.ts`),
- * so a list pasted from anywhere lands whole, each checked as the service
- * reads it as it lands, one that is no address marked with why and simply
- * left unsent, as Slack leaves one. Then each to send is
- * invited in turn, one act at a time; one refused stops the run there, the
- * card saying why with that address and those after it left in the field
- * for another try, the ones before it already invited and listed under the
- * members. The role is
- * chosen from a list that says what each one may do, Member first, as most
- * workspace tools offer it. Every reader sees both roles: only the owner
- * invites an admin, so an admin's card shows Admin stepped back with why
- * rather than hiding the choice.
- */
-
-/** The role options the card offers its reader, Admin unavailable unless the reader is the `owner`. */
 function roleOptions(owner: boolean): ChoiceOption<WorkspaceInvitation["role"]>[] {
   return INVITATION_ROLES.map((one) => {
     const ownerOnly = one === INVITATION_ROLE.ADMIN && !owner;
@@ -68,13 +50,11 @@ function refused(reason: string): ActionResult {
   return { status: ACTION_RESULT_STATUS.REJECTED, reason };
 }
 
-/** Members' Invite: the press that opens the card, and the card. */
 export interface InviteAsk {
   ask: () => void;
   dialog: React.JSX.Element;
 }
 
-/** The Invite card for `workspaceName`, Admin offered only where the reader is the `owner`. */
 export function useInviteDialog({
   workspaceId,
   workspaceName,
@@ -88,9 +68,6 @@ export function useInviteDialog({
   const [role, setRole] = useState<WorkspaceInvitation["role"]>(INVITATION_ROLE.MEMBER);
   const field = useRef<HTMLInputElement | null>(null);
 
-  // Note that the run reads the addresses it was asked with, one invite
-  // after another through the port, and leaves in the field only those it
-  // did not invite, so a retry sends none twice.
   const inviting = useMutation({
     mutationKey: [ACT_KIND.WORKSPACE_INVITE, workspaceId],
     mutationFn: (asked: readonly string[]): Promise<ActionResult> =>
@@ -102,7 +79,6 @@ export function useInviteDialog({
               : sendAct(ACT_KIND.WORKSPACE_INVITE, {
                   workspaceId,
                   email,
-                  // Note that a reader no longer the owner invites a member, whatever the bar last held.
                   role: owner ? role : INVITATION_ROLE.MEMBER,
                 }).then(
                   () => result,
@@ -117,8 +93,6 @@ export function useInviteDialog({
       ),
   });
 
-  // Note that a second press joins the run under way rather than starting
-  // another, because it can land before the render that stills the act.
   const flight = useRef<Promise<ActionResult> | undefined>(undefined);
 
   const send = (): Promise<ActionResult> => {
@@ -146,14 +120,12 @@ export function useInviteDialog({
     <Dialog
       open={form.open}
       title={`Invite to ${workspaceName}`}
-      // Note that its own words show in a screen recording, but its title, which names the workspace, and a refusal, which can quote an address, stay masked.
       replayUnmasked
       titleReplayMasked
       busy={form.settling}
       refused={form.refusal !== undefined}
       initialFocus={field}
       onDismiss={form.dismiss}
-      // Note that the addresses are let go once the card has faded, so the words stay while it goes.
       onExited={() => {
         invitees.clear();
         setRole(INVITATION_ROLE.MEMBER);
@@ -173,7 +145,6 @@ export function useInviteDialog({
       <Stack>
         <FormField label="Email addresses" error={replayMaskedError(form.refusal)}>
           {(control) => (
-            // Note that the addresses are a person's words drawn as chips, so they stay masked in a screen recording.
             <ReplayMask>
               <EmailChipsField
                 ref={field}
@@ -184,7 +155,6 @@ export function useInviteDialog({
                 placeholder="name@example.com"
                 disabled={form.settling}
                 onSubmit={form.submit}
-                // Note that a refusal alone holds the card up, so a change to the addresses asks the question again rather than clearing it.
                 onAdd={(typed) => {
                   invitees.add(typed);
 

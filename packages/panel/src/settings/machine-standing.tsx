@@ -14,31 +14,16 @@ import {
 } from "@repo/ui";
 import { DeviceGlyph, DeviceStandingGlyph } from "../tasks/runs-on.js";
 
-/**
- * machine-standing.tsx -- how Settings › Machines leads each machine's row: its platform's glyph wearing its standing's dot, as Runs on draws it, and what it is.
- *
- * Online and offline are the dot on the glyph alone, as the composer's
- * Runs on menu says them, its words on a rest and to a reader, so the line
- * under the name says what the machine is and what it lets agents do, each a
- * fact of its own, led by its glyph where it has one, apart by room rather
- * than dots (`SettingsFacts`). A machine setting up or failed says so in
- * words first, the second tinted, since each asks something of the member;
- * one whose standing cannot be told yet wears no dot.
- */
-
-/** The standings said in words before what a machine is, each with its tint. */
 const STANDING_SAID = {
   [DEVICE_STANDING.SETTING_UP]: SETTINGS_ROW_STATE.PLAIN,
   [DEVICE_STANDING.FAILED]: SETTINGS_ROW_STATE.ATTENTION,
 } as const;
 
-/** What a machine lets agents do, as its row says it: how its terminal commands run, and its computer use where the reader has it on. */
 export interface MachineAgentFacts {
   readonly commands: string;
   readonly apps?: string | undefined;
 }
 
-/** A fact led by its glyph. */
 function GlyphFact({
   glyph,
   children,
@@ -54,12 +39,10 @@ function GlyphFact({
   );
 }
 
-/** A machine's platform as a list names it; a Linux server where none is known, as a service older than platforms listed only those. */
 function platformOf(platform: DevicePlatform | undefined): DevicePlatform {
   return platform ?? DEVICE_PLATFORM.LINUX;
 }
 
-/** A machine's mark, by its platform, as Runs on draws it, wearing its standing's dot where that can be told. */
 export function MachineMark({
   platform,
   standing,
@@ -80,7 +63,6 @@ export function MachineMark({
   );
 }
 
-/** A machine's line under its name: a standing that asks something of the member first, then what it is, then what it lets agents do. */
 export function MachineStandingLine({
   standing,
   platform,
