@@ -1,37 +1,3 @@
-/**
- * pull-request-parts.ts -- the pull requests the windows hold: each agent's own as its card draws it, and the parts of each pull request a Pull request tab names by its repository and number, fetched while held and asked again as they move.
- *
- * What an agent published, its branch and the pull request from it as the
- * service last read it from GitHub, is held by the agent alone for the
- * card that draws it (`agentPullRequests`). It is a fetch the host holds
- * (`heldFetch`), asked as a window first holds it, as a window comes
- * forward, and on its own Try again, and asked again as the agent's status
- * moves, which is how its end is heard, as the task list first names a
- * pull request the agent published, or another in its place, or as the
- * list's line for it moves: its state, checks, merge queue, or head commit,
- * which a push moves. Note that the line is found by the pull request's
- * address, from the published read's own answer, or from the agent's listed
- * pull request before it answers. An ask that fails after one answered keeps
- * that answer, as a fetch the host holds does; one that fails before any
- * answered holds the failure, so its card says why.
- *
- * A Pull request tab that names its pull request by its repository and
- * number, with no agent, holds the same six parts by the workspace whose
- * installation reaches the repository, the repository, and the number
- * (`repositoryPullRequestParts`). Nothing of it is tied to an agent: while
- * a window holds any of its parts, the host follows when GitHub last said
- * the pull request moved (`REPOSITORY_PULL_REQUEST_MOVED_READ`), which every
- * delivery about it, its reviews, its comments, its review threads, or its
- * checks moves, whoever opened it. Its first four parts are asked again
- * together as that moves; its viewed marks as the head GitHub names moves
- * too; and its pickers' options on focus and Try again alone. A follow the
- * service refused for good, a workspace the reader is no member of, stops,
- * and its parts are asked again on focus and Try again alone. The pull
- * request, its checks, and its conversation keep their last answer on the
- * account's disk across a launch (`keptParts`, `held-kept.ts`), so a tab
- * opened after one draws them at once while they are asked again.
- */
-
 import {
   type AgentPullRequestAnswerView,
   PULL_REQUEST_PART,
@@ -85,33 +51,23 @@ import { type ListMove, movesBetween } from "./list-moves.js";
 import { pushedFailure, pushLive } from "./live-push.js";
 import type { WindowFocus } from "./window-focus.js";
 
-/** Whose part: one pull request named by its repository and number, by the workspace whose installation reaches the repository, the repository's full name, and the number. */
 export class RepositoryPullRequestKey extends Data.Class<{
   readonly workspaceId: string;
   readonly repository: string;
   readonly number: number;
 }> {}
 
-/** The task list's agents and their pull requests as one drawing of it holds them. */
 export interface ListDrawing {
   readonly taskAgents: readonly ListedAgent[];
   readonly agentPullRequests: readonly ListedPullRequest[];
 }
 
-/**
- * One drawing of the task list as the parts read it: the agents and the
- * pull requests that moved since the drawing before, each as it stood and
- * as it stands, told by the list's live queries (`list-moves.ts`), or every
- * pull request as come where the drawing starts the list anew.
- */
 export interface PullRequestListing {
-  /** Whether the drawing starts the list anew, the first of a session or one no drawing before it can be told the moves since, so nothing in it moved. */
   readonly whole: boolean;
   readonly agents: readonly ListMove<ListedAgent>[];
   readonly pullRequests: readonly ListMove<ListedPullRequest>[];
 }
 
-/** The listing of the drawing `after`, told the moves since `before`; whole where there is no drawing before it or the moves since it cannot be told. */
 export function pullRequestListing(
   before: ListDrawing | undefined,
   after: ListDrawing,
@@ -131,34 +87,23 @@ export function pullRequestListing(
 }
 
 export interface AgentPullRequestsDependencies {
-  /** Whether the account gate stands open, so a read may be asked. */
   readonly gate: () => boolean;
   readonly focus: WindowFocus;
-  /** One ask of what `agentId` published: what the service answered, or why there is none. */
   readonly ask: (agentId: string) => Effect.Effect<AgentPullRequestAnswerView>;
-  /** The task list each time it is drawn, from the caller's listening on. */
   readonly listings: Effect.Effect<Stream.Stream<PullRequestListing>, never, Scope.Scope>;
-  /** How the slice is told, whole, each time any agent's read moves. */
   readonly tell: (held: AppHeldById<AgentPullRequestAnswerView>) => void;
 }
 
-/** The reads the windows hold, by what names them, and what the host does for them. */
 export interface PullRequestParts<Params> {
-  /** Holds one part for the caller's scope, asking it where no window held it; let go with the last scope holding it, it is kept a while among those let go lately. */
   readonly hold: (params: Params) => Effect.Effect<void, never, Scope.Scope>;
-  /** Asks one held part again at once, as Try again asks; answers once that ask has landed. */
   readonly retry: (params: Params) => Effect.Effect<void>;
-  /** Follows every held part anew, as the account gate opening asks. */
   readonly open: Effect.Effect<void>;
-  /** Lets every part go and tells none held: the session ended. */
   readonly end: Effect.Effect<void>;
 }
 
 export interface RepositoryPullRequestPartsDependencies {
-  /** Whether the account gate stands open, so a part may be asked. */
   readonly gate: () => boolean;
   readonly focus: WindowFocus;
-  /** One ask of each part of `key`'s pull request: what the service answered, or why there is none. */
   readonly ask: {
     readonly pullRequest: (
       key: RepositoryPullRequestKey,
@@ -179,21 +124,16 @@ export interface RepositoryPullRequestPartsDependencies {
       key: RepositoryPullRequestKey,
     ) => Effect.Effect<RepositoryPullRequestViewedAnswerView>;
   };
-  /** When GitHub last said a pull request moved, followed for each pull request a window holds. */
   readonly moved: {
-    /** The read of `key`'s moves sealed for `userId`, its rows inline at the poll address where it polls, held past `after` where it names one. */
     readonly seal: (
       key: RepositoryPullRequestKey,
       poll: boolean,
       userId: string,
       after?: string,
     ) => Effect.Effect<RepositoryPullRequestMovedLiveAnswer | { readonly failure: string }>;
-    /** The account signed in, which every seal names; none while nobody is. */
     readonly accountId: () => string | undefined;
   };
-  /** The pull requests refused this session, and where their parts are kept (`pullRequestRefusals`); none stands its own, keeping nothing. */
   readonly refusals?: PullRequestRefusals | undefined;
-  /** How each part's slice is told, whole, each time any of its keys moves. */
   readonly tell: {
     readonly [Slice in keyof AppRepositoryPullRequestParts]: (
       held: AppRepositoryPullRequestParts[Slice],
@@ -201,28 +141,23 @@ export interface RepositoryPullRequestPartsDependencies {
   };
 }
 
-/** One part's fetch as the windows' holds, Try again, and the list's moves reach it, by its key, whatever it holds. */
 type PartFetchOf<Key> = Omit<HeldFetch<Key, unknown>, "answered">;
 
-/** Where a repository key's part stands on its slice: under the workspace, then the repository, then the number. */
 function repositoryPathOf(key: RepositoryPullRequestKey): readonly [string, string, string] {
   return [key.workspaceId, key.repository, String(key.number)];
 }
 
-/** The key of the pull request a window named by its repository and number, whatever else it named beside them. */
 export function repositoryKeyOf(params: RepositoryPullRequestParams): RepositoryPullRequestKey {
   const { workspaceId, repository, number } = params;
 
   return new RepositoryPullRequestKey({ workspaceId, repository, number });
 }
 
-/** Which of a pull request's parts a move asks again: the four that move with it, and its viewed marks. */
 interface MoveAsks {
   readonly moved: boolean;
   readonly pushed: boolean;
 }
 
-/** What a move GitHub said asks again of a pull request's parts: all four that move with it where it moved, and its viewed marks where its head did too; nothing at the first answer, which stands where the parts were just asked. */
 function movedSince(
   was: PullRequestMoved | null | undefined,
   now: PullRequestMoved | null,
@@ -233,7 +168,6 @@ function movedSince(
   return { moved, pushed: moved && now.headSha !== null && now.headSha !== was?.headSha };
 }
 
-/** What a part holds after an ask: the answer, but where it failed over an answer the part already held, nothing, so that answer stands. */
 function keptOver<Answer extends object>(
   answer: Answer,
   held: Answer | undefined,
@@ -243,27 +177,17 @@ function keptOver<Answer extends object>(
   return held !== undefined && !("failure" in held) ? Option.none() : Option.some(answer);
 }
 
-/** The failures that say the reader may no longer read the pull request at all: no member of its workspace, or a repository the workspace no longer reaches. */
 const DENIED: ReadonlySet<unknown> = new Set([
   REPOSITORY_PULL_REQUEST_CALL_FAILURE.NOT_FOUND,
   REPOSITORY_PULL_REQUEST_CALL_FAILURE.REPOSITORY_NOT_REACHABLE,
 ]);
 
-/** A pull request refused as out of the reader's reach, as each part's answer view spells it. */
 const REFUSED = { failure: REPOSITORY_PULL_REQUEST_CALL_FAILURE.NOT_FOUND } as const;
 
-/** Whether an answer is a refusal that the reader may no longer read the pull request (`DENIED`). */
 export function isDenied<Answer extends object>(answer: Answer): boolean {
   return "failure" in answer && DENIED.has(answer.failure);
 }
 
-/**
- * What a part held by its repository holds after an ask: as `keptOver`
- * keeps it, but that a refusal saying the reader may no longer read the
- * pull request takes the place of what it held, so nothing read before
- * their access went stays drawn, and its kept copy is let go
- * (`heldFetch`'s `denied`).
- */
 function deniedOrKeptOver<Answer extends object>(
   answer: Answer,
   held: Answer | undefined,
@@ -271,16 +195,12 @@ function deniedOrKeptOver<Answer extends object>(
   return isDenied(answer) ? Option.some(answer) : keptOver(answer, held);
 }
 
-/** How many pull requests' parts are kept across a launch, those opened most recently, each part apart. */
 const KEPT_PULL_REQUESTS = 20;
 
-/** The room a kept conversation's entries may fill, short of a kept answer's, for what stands beside them. */
 const KEPT_ENTRIES_CHARACTERS = HELD_KEPT_CHARACTERS_EACH - 16 * 1024;
 
-/** An answer view's answer, the failure ruled out. */
 type Answered<View> = Exclude<View, { readonly failure: unknown }>;
 
-/** The names a pull request's parts are kept under across a launch (`held_read`), each part apart. */
 export const KEPT_PULL_REQUEST_READ = {
   PULL_REQUEST: "pullRequest",
   CHECKS: "pullRequestChecks",
@@ -288,40 +208,20 @@ export const KEPT_PULL_REQUEST_READ = {
   CHAPTERS: "pullRequestChapters",
 } as const;
 
-/** Where a pull request's kept read stands in the store (`held-kept.ts`): its workspace, repository, and number, as one JSON key. */
 export function keptKeyOf(key: RepositoryPullRequestKey): string {
   return JSON.stringify([key.workspaceId, key.repository, key.number]);
 }
 
-/** The pull requests refused this session as no longer the reader's to read, and where the device keeps their parts. */
 export interface PullRequestRefusals {
-  /** Where the parts and chapters are kept, which keeps and lays back nothing of a pull request refused; none where the platform keeps none. */
   readonly store: HeldKeptStore | undefined;
-  /** Marks `key`'s pull request refused, whichever part or follow said so, letting go of every part of it the device kept, and, as it is first marked, telling the reads that hold it (`heard`). */
   readonly refuse: (key: RepositoryPullRequestKey) => Effect.Effect<void>;
-  /** Whether `key`'s pull request stands refused, so every read of it stands as the refusal, drawn and kept as nothing it read. */
   readonly refused: (key: RepositoryPullRequestKey) => boolean;
-  /** Lets go of the mark on `key`'s pull request, as a Try again asks it anew. */
   readonly asked: (key: RepositoryPullRequestKey) => void;
-  /** Lets go of every mark, as the session ends, so the next account signed in reads every pull request anew. */
   readonly ended: () => void;
-  /** Sets what a pull request first marked refused tells, as the parts ask every part a window holds again. */
   readonly heard: (marked: (key: RepositoryPullRequestKey) => Effect.Effect<void>) => void;
 }
 
-/**
- * The pull requests' refusals, with one rule: a pull request refused is
- * marked, every part of it the device kept in `store` let go of, and the
- * reads holding it told as it is first marked; while it stands marked
- * nothing of it is kept or laid back, and every read of it stands as the
- * refusal, so an answer still on its way as it was refused never draws or
- * keeps what the reader may no longer read; a Try again lets go of the
- * mark, and so does the session's end. Note that one stands for the host's
- * life, shared by the parts and the chapters, so a refusal either hears
- * reaches both.
- */
 export function pullRequestRefusals(store?: HeldKeptStore): PullRequestRefusals {
-  /** The keys of the pull requests refused this session, as the store names them. */
   const refused = new Set<string>();
   let marked: (key: RepositoryPullRequestKey) => Effect.Effect<void> = () => Effect.void;
 
@@ -361,18 +261,10 @@ export function pullRequestRefusals(store?: HeldKeptStore): PullRequestRefusals 
   };
 }
 
-/** Whether `view` holds an answer rather than a failure. */
 function isAnswered<View extends object>(view: View): view is Answered<View> {
   return !("failure" in view);
 }
 
-/**
- * One part of each pull request kept in `store` under `read`: its answer
- * as `keptOf` trims it, never a failure, which stands only for the session
- * it failed in, so a part that never answered is asked as before; a refusal
- * that the reader may no longer read it lets go of what was kept
- * (`heldFetch`'s `denied`).
- */
 function keptPart<View extends object>(
   store: HeldKeptStore,
   read: string,
@@ -396,13 +288,6 @@ function keptPart<View extends object>(
   };
 }
 
-/**
- * What a conversation keeps across a launch: its newest entries that fit a
- * kept answer's room, those left out counted among the earlier ones left on
- * GitHub, as the service counts those past its own bound. Note that each
- * entry is measured alone, from the newest back, as a transcript's messages
- * are.
- */
 function keptConversation<Answer extends typeof agentOverviewConversationAnswerSchema.Type>(
   answer: Answer,
 ): Answer {
@@ -433,7 +318,6 @@ function keptConversation<Answer extends typeof agentOverviewConversationAnswerS
   };
 }
 
-/** The parts a Pull request tab draws first kept in `store` across a launch: the pull request, its checks, and its conversation. */
 function keptParts(store: HeldKeptStore) {
   return {
     pullRequest: keptPart<RepositoryOverviewPullRequestAnswerView>(
@@ -455,7 +339,6 @@ function keptParts(store: HeldKeptStore) {
   };
 }
 
-/** Whether the list says a pull request moved: its state, checks, merge queue, or head. */
 function lineMoved(before: AgentPullRequest, after: AgentPullRequest | undefined): boolean {
   return (
     after === undefined ||
@@ -472,7 +355,6 @@ type Moved = {
   readonly urls: ReadonlySet<string>;
 };
 
-/** What a drawing of the list moved: the agents whose status moved, those it names a pull request of anew, and the addresses of the pull requests whose line moved or left. */
 function movedIn(listing: PullRequestListing): Moved {
   const agents = new Set<string>();
 
@@ -496,16 +378,9 @@ function movedIn(listing: PullRequestListing): Moved {
   return { agents, opened, urls };
 }
 
-/**
- * Follows the address of each agent's pull request the list names across
- * its drawings: each drawing laid over the addresses held, answering each
- * agent's address as the drawing before it left it, so a pull request its
- * line no longer names is still heard as left.
- */
 function agentAddresses(): (
   listing: PullRequestListing,
 ) => (agentId: string) => string | undefined {
-  /** The address of each agent's pull request the list names, as the drawings so far left it. */
   const agentUrls = new Map<string, string>();
 
   return (listing) => {
@@ -527,13 +402,11 @@ function agentAddresses(): (
   };
 }
 
-/** What each agent the windows hold published, for as long as the scope that made it stands. */
 export function agentPullRequests(
   dependencies: AgentPullRequestsDependencies,
 ): Effect.Effect<PullRequestParts<{ readonly agentId: string }>, never, Scope.Scope> {
   return Effect.gen(function* () {
     const { gate, focus, ask, tell } = dependencies;
-    /** Each held agent's pull request's address, as its read last answered it. */
     const urls = new Map<string, string>();
 
     const published = yield* heldFetch<typeof LIVE_READ.PULL_REQUEST_PUBLISHED, string>({
@@ -554,7 +427,6 @@ export function agentPullRequests(
 
     const addresses = agentAddresses();
 
-    // Note that a drawing that starts the list anew asks nothing, since nothing moved yet that a read was asked before.
     const heard = (listing: PullRequestListing) =>
       Effect.suspend(() => {
         const moved = movedIn(listing);
@@ -587,12 +459,6 @@ export function agentPullRequests(
   });
 }
 
-/**
- * The parts of the pull requests the windows hold by their repository and
- * number, for as long as the scope that made them stands: asked as a window
- * first holds one, as a window comes forward, and on its own Try again, and
- * asked again as GitHub says the pull request moved.
- */
 export function repositoryPullRequestParts(
   dependencies: RepositoryPullRequestPartsDependencies,
 ): Effect.Effect<PullRequestParts<RepositoryPullRequestPartParams>, never, Scope.Scope> {
@@ -601,7 +467,6 @@ export function repositoryPullRequestParts(
     const refusals = dependencies.refusals ?? pullRequestRefusals();
     const kept = refusals.store === undefined ? undefined : keptParts(refusals.store);
 
-    // Note that a pull request first refused, whichever part, follow, or the chapters heard it, asks every part a window holds again, so what each draws stands as the refusal; `fetches` is read as one lands, once every part stands.
     refusals.heard((key) =>
       Effect.forEach(
         Object.values(fetches),
@@ -610,7 +475,6 @@ export function repositoryPullRequestParts(
       ),
     );
 
-    /** One ask of a part, laid as `over` lays it: a refusal refusing the whole pull request, and any answer while it stands refused laid as that refusal. */
     const askedOver =
       <View extends object>(
         ask: (key: RepositoryPullRequestKey) => Effect.Effect<View>,
@@ -702,7 +566,6 @@ export function repositoryPullRequestParts(
       path: repositoryPathOf,
       gate,
       focus,
-      // Note that the viewed marks hold every answer, a failure among them, since marks a later read could not confirm are not drawn.
       fetch: askedOver(ask.viewed, (answer) => Option.some(answer)),
       tell: tell[LIVE_READ.REPOSITORY_PULL_REQUEST_VIEWED],
     });
@@ -718,7 +581,6 @@ export function repositoryPullRequestParts(
 
     const every = Object.values(fetches);
 
-    /** The parts asked again together as GitHub says the pull request moved. */
     const moving: readonly PartFetchOf<RepositoryPullRequestKey>[] = [
       pullRequest,
       checks,
@@ -728,17 +590,13 @@ export function repositoryPullRequestParts(
 
     const follows = yield* FiberMap.make<RepositoryPullRequestKey>();
 
-    /** How many of the windows' holds of a part stand on each pull request, which its follow stands for. */
     const holders = MutableHashMap.empty<RepositoryPullRequestKey, number>();
 
     const holdersOf = (key: RepositoryPullRequestKey) =>
       Option.getOrElse(MutableHashMap.get(holders, key), () => 0);
 
-    /** `key`'s moves followed until let go, its parts asked again as each lands. */
     const followMoved = (key: RepositoryPullRequestKey): Effect.Effect<void> => {
-      // The account the follow starts for, which every seal names, so one under another's session is refused as signed out.
       const userId = dependencies.moved.accountId();
-      /** Whether that account still stands signed in behind an open gate. */
       const stands = () => gate() && dependencies.moved.accountId() === userId;
       const named = (other: RepositoryPullRequestKey) => Equal.equals(other, key);
       let last: PullRequestMoved | null | undefined;
@@ -747,7 +605,6 @@ export function repositoryPullRequestParts(
         seal: (poll, after) =>
           gate() && userId !== undefined
             ? dependencies.moved.seal(key, poll, userId, after).pipe(
-                // Note that a follow refused as the reader may no longer read the pull request lets go of it whole, as a part's refusal does.
                 Effect.tap((sealed) =>
                   "failure" in sealed && isDenied(sealed) ? refusals.refuse(key) : Effect.void,
                 ),
@@ -773,7 +630,6 @@ export function repositoryPullRequestParts(
       });
     };
 
-    /** Holds `key`'s moves for the caller's scope, following them unless they stand; let go with the last hold. */
     const holdMoved = (key: RepositoryPullRequestKey) =>
       Effect.gen(function* () {
         MutableHashMap.set(holders, key, holdersOf(key) + 1);
@@ -795,7 +651,6 @@ export function repositoryPullRequestParts(
         );
       });
 
-    /** Every held pull request's moves followed anew, as the account gate opening asks. */
     const reopen = Effect.suspend(() =>
       Effect.forEach(
         [...MutableHashMap.keys(holders)],
