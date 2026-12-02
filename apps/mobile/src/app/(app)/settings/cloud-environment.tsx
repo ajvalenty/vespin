@@ -1,5 +1,3 @@
-// cloud-environment.tsx -- Settings' Cloud environment page for the workspace the app works in, in the panel's order and words: its sandbox's size, chosen by an owner or admin; its variables, each by its name and who changed it when, a value never shown, a secret added and a variable deleted, asked first, by an owner or admin; and its install and setup scripts, read whole and never edited here.
-
 import { signedInAccountId } from "@repo/credentials/snapshot";
 import {
   CLOUD_ENVIRONMENT_HEAD,
@@ -65,7 +63,6 @@ import { useWrite, WRITE_SUBJECT } from "../../../use-write.js";
 
 export { ScreenBoundary as ErrorBoundary } from "../../../screen-boundary.js";
 
-/** What the size's menu says of each size, the one a workspace starts at marked as the default, as the panel's select tags it. */
 const SIZE_OPTIONS = SANDBOX_VCPU_SIZES.map((vcpus) => ({
   id: String(vcpus),
   label:
@@ -74,7 +71,6 @@ const SIZE_OPTIONS = SANDBOX_VCPU_SIZES.map((vcpus) => ({
       : sandboxSizeWords(vcpus),
 }));
 
-/** Who a variable's line names: you, inside its sentence, for the reader's own change. */
 function changerWords(
   variable: WorkspaceVariable,
   readerId: string | undefined,
@@ -86,7 +82,6 @@ function changerWords(
   return changer.userId === readerId ? "you" : changer.name;
 }
 
-/** The line under a variable's name, as the panel's reads: Added or Updated, when, and by whom where the service names them. */
 function variableLine(variable: WorkspaceVariable, readerId: string | undefined, now: number) {
   const said = `${variableChangeWord(variable)} ${agoText(variable.updatedAt, now)}`;
   const who = changerWords(variable, readerId);
@@ -94,7 +89,6 @@ function variableLine(variable: WorkspaceVariable, readerId: string | undefined,
   return who === undefined ? said : `${said} ${VARIABLE_WORDS.BY} ${who}`;
 }
 
-/** A saved script's line: how it last ran, where it has. */
 function scriptLine(
   saved: {
     readonly updatedAt: number;
@@ -109,11 +103,6 @@ function scriptLine(
     : scriptLastRunWords(run, saved.updatedAt, agoText(run.ranAt, now));
 }
 
-/**
- * A section's rows while its read stands open: the read's words beside the
- * spinner while it is out, its failure in the footer with Try again where
- * it failed, and the rows once it answered.
- */
 function ReadSection<Answer>({
   title,
   footer,
@@ -158,7 +147,6 @@ export default function CloudEnvironmentScreen() {
 
   if (chosen === undefined || accountId === undefined) return null;
 
-  // Note that the page is drawn anew for each workspace, so a question never carries into another.
   return <CloudEnvironmentPage key={chosen.id} workspace={chosen} accountId={accountId} />;
 }
 
@@ -175,7 +163,6 @@ function CloudEnvironmentPage({
   const workspaceId = workspace.id;
   const manages = managesWorkspace(workspace);
   const now = Date.now();
-  // The size a press asked for, drawn until its write settles, so the menu never snaps back meanwhile.
   const [asked, setAsked] = useState<SandboxVcpus | undefined>(undefined);
   const [deleting, setDeleting] = useState<WorkspaceVariable | undefined>(undefined);
   const [addRefusal, setAddRefusal] = useState<string | undefined>(undefined);
@@ -201,7 +188,6 @@ function CloudEnvironmentPage({
     retry: false,
   });
 
-  /** A write's answer drawn over its read, a read still out canceled first so its older answer cannot land over it. */
   const drawn =
     <Answer,>(queryKey: QueryKey) =>
     async (answer: Answer): Promise<Answer> => {
@@ -226,7 +212,6 @@ function CloudEnvironmentPage({
     ).then(() => setAsked(undefined));
   };
 
-  // Note that a name is checked before its value's sheet opens, so a name the service would refuse, or one saved already, says why under Variables and asks for nothing typed in vain.
   const addVariable = (saved: readonly WorkspaceVariable[]) =>
     askForWords({
       title: VARIABLE_WORDS.ADD,

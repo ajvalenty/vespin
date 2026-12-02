@@ -1,5 +1,3 @@
-// index.tsx -- a secret variable's value typed into the system's secure field, as a short sheet over Settings › Cloud environment, by the workspace and the name its route names: Cancel, and Save, which adds the variable as a secret.
-
 import { signedInAccountId } from "@repo/credentials/snapshot";
 import { SECRET_VARIABLE_WORDS, VARIABLE_WORDS } from "@repo/features/cloud-environment-words";
 import { ACT_UNREACHED_WORDS } from "@repo/features/words";
@@ -33,13 +31,10 @@ import { useWrite } from "../../../use-write.js";
 
 export { ScreenBoundary as ErrorBoundary } from "../../../screen-boundary.js";
 
-/** The sheet's own words beside the shared ones. */
 const WORDS = { CANCEL: "Cancel", SAVE: "Save" } as const;
 
-/** What a refusal said in place, read once the write settles. */
 type Said = { words?: string };
 
-/** What a flow finds the field by. */
 const VALUE_FIELD_ID = "variable-value-field";
 
 export default function VariableValueRoute() {
@@ -48,20 +43,11 @@ export default function VariableValueRoute() {
     name: string;
   }>();
 
-  // Note that a route naming no variable, as a stale link might, goes back to the app rather than drawing a sheet for nothing.
   if (workspaceId === "" || name === "") return <Redirect href="/" />;
 
   return <VariableValueSheet workspaceId={workspaceId} name={name} />;
 }
 
-/**
- * The sheet: the variable's name as its title, the secure field its value
- * is typed into, what a secret is in the footer, and Save in the bar, dimmed
- * while the field is empty. Save adds the variable as a secret; the answer
- * is drawn over the page's variables beneath and the sheet closes, while a
- * refusal stands in the footer in the host's words, the value kept. The
- * value is sent once and held nowhere but the field.
- */
 function VariableValueSheet({
   workspaceId,
   name,
@@ -80,7 +66,6 @@ function VariableValueSheet({
   const { data: account } = useQuery({ ...appStateQuery, select: selectAccount });
   const accountId = account === undefined ? undefined : signedInAccountId(account);
 
-  /** The answer drawn over the page's variables, a read still out canceled first so its older list cannot land over it. */
   const drawn = async (answer: WorkspaceEnvironmentAnswer) => {
     if (accountId === undefined) return answer;
     const queryKey = variablesKey(accountId, workspaceId);
@@ -158,7 +143,6 @@ function VariableValueSheet({
               label={VARIABLE_WORDS.VALUE}
               onWords={(words) => {
                 setValue(words);
-                // A refusal speaks of the value it refused, so an edit lets it go.
                 save.clear();
               }}
               disabled={save.running}
