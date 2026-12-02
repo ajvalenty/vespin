@@ -1,5 +1,3 @@
-// index.tsx -- an automation's page, by the `id` its route names, pushed on the tab it was opened from.
-
 import { useLocalSearchParams } from "expo-router";
 import { AutomationPageScreen } from "../../../../../../screens/automation-page-screens.js";
 
