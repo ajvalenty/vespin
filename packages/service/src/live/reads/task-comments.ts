@@ -1,19 +1,3 @@
-/**
- * task-comments.ts -- one subject of a task's comments, its description's own threads or one page's on every version, bound: its statements, the tables they read, the topics that wake it, and who it admits.
- *
- * The statements read what `readDescriptionCommentThreads` reads for one
- * subject: the threads, their entries with each member's name as their
- * account holds it now, and the files the comments carry without their
- * bytes, under the same account and rule of who may read the task, so a
- * task the account does not reach is no rows. They read no clock, as a
- * live read must (`live-statement.ts`).
- *
- * It is woken by a thread or an entry written, a file kept on a comment,
- * and the task itself, all of which name the task. Note that a writer's own
- * name, read beside each entry, wakes no comments, as the history's
- * editor's wakes no history: one shows at the hold's end.
- */
-
 import { queryBuilder } from "@repo/database/core/query";
 import { readTaskHeader } from "@repo/database/models/task-store";
 import { taskSeenBy } from "@repo/database/models/workspace-store";
@@ -42,16 +26,13 @@ import { Effect, Option } from "effect";
 import { HOSTED_REFUSAL, hostedStoreOrUnavailable } from "../../http/http-effect.js";
 import { bindLiveRead, liveRowsStatement, outerJoined } from "../live-read-binding.js";
 
-/** The page a comments read binds where its query names none: the description's own threads. */
 const DESCRIPTION_THREADS = "";
 
-/** Which of the task's threads a read follows: the description's own where it names no page, or the page's it names. */
 interface TaskCommentsSubject {
   readonly taskId: string;
   readonly pageId?: string;
 }
 
-/** The subject's threads, on a task the account reaches: the description's own where it names no page, the page's on every version otherwise. */
 function onSubject(userId: string, { taskId, pageId }: TaskCommentsSubject): SQL | undefined {
   return and(
     eq(descriptionCommentThread.taskId, taskId),
@@ -62,12 +43,10 @@ function onSubject(userId: string, { taskId, pageId }: TaskCommentsSubject): SQL
   );
 }
 
-/** The account's membership of the task's workspace, which each statement joins. Note that membership is a join, as the record's live read reads it, rather than the held read's subquery. */
 function memberOfTask(userId: string): SQL | undefined {
   return and(eq(member.organizationId, task.organizationId), eq(member.userId, userId));
 }
 
-/** The subject's threads, as `findThreads` reads them. */
 function threadsStatement(userId: string, subject: TaskCommentsSubject) {
   return liveRowsStatement(
     TASK_COMMENTS_READ.parts.threads,
@@ -101,7 +80,6 @@ function threadsStatement(userId: string, subject: TaskCommentsSubject) {
   );
 }
 
-/** The entries of the subject's threads, as `findEntries` reads them, each with its place in its thread. */
 function entriesStatement(userId: string, subject: TaskCommentsSubject) {
   return liveRowsStatement(
     TASK_COMMENTS_READ.parts.entries,
@@ -137,7 +115,6 @@ function entriesStatement(userId: string, subject: TaskCommentsSubject) {
   );
 }
 
-/** The files the subject's comments carry, without their bytes, as `findFiles` reads them, each with its place on its comment. */
 function filesStatement(userId: string, subject: TaskCommentsSubject) {
   return liveRowsStatement(
     TASK_COMMENTS_READ.parts.files,
@@ -145,9 +122,7 @@ function filesStatement(userId: string, subject: TaskCommentsSubject) {
       ordered: false,
       columns: {
         attachmentId: attachment.id,
-        // Note that a file kept on no comment is joined out, so the comment it stands on is never null here, as `findFiles` reads it.
         entryId: sql<string>`${attachment.descriptionCommentId}`,
-        // Note that a comment's file is kept under its name, as `findFiles` reads it.
         name: sql<string>`${attachment.name}`,
         mediaType: attachment.contentType,
         position: attachment.position,

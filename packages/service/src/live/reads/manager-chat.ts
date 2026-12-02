@@ -1,20 +1,3 @@
-/**
- * manager-chat.ts -- one page of a Manager's chat, bound: its statement, the tables it reads, the topics that wake it, and who it admits.
- *
- * The statement reads what `readManagerChatPage` reads for one page, one
- * row past it: the messages of the chat of a Manager the account reaches
- * (`agentReachableBy`), newest first, before the `seq` the read names where
- * it names one. The account's membership of the Manager's workspace is
- * joined, so a member taken out of the workspace stops hearing the chat at
- * once rather than at the next seal. Each message carries its reactions as
- * lists of one length (`manager-chat-rows.ts`). It reads no clock, as a live read must
- * (`live-statement.ts`).
- *
- * It is woken by a message written, edited, or deleted, a reaction given
- * or taken off, and by the Manager's own row, all of which name the agent, and by the account's
- * membership, which names the account.
- */
-
 import { queryBuilder } from "@repo/database/core/query";
 import { readVisibleAgent } from "@repo/database/models/agent-store";
 import { agentReachableBy } from "@repo/database/models/workspace-store";
@@ -39,17 +22,14 @@ import { HOSTED_REFUSAL, hostedStoreOrUnavailable } from "../../http/http-effect
 import { bindLiveRead, liveRowsStatement, ownOrder } from "../live-read-binding.js";
 import { managerChatMessageColumns } from "../manager-chat-rows.js";
 
-/** A `seq` as its query spells it: a whole number, which the chat's identity never passes the safe range of. */
 const SEQ = /^\d{1,15}$/u;
 
-/** The condition the page stands before: none where the read names no `before`, the messages older than it where it spells a `seq`, and none at all where it spells something else. */
 function beforeOf(before: string): SQL | undefined {
   if (before === "") return undefined;
 
   return SEQ.test(before) ? lt(managerChatMessage.seq, Number(before)) : sql`false`;
 }
 
-/** The page's messages, one past the page, as `readManagerChatPage` reads them, each with its reactions. */
 function messagesStatement(userId: string, agentId: string, before: string) {
   return liveRowsStatement(
     MANAGER_CHAT_READ.parts.messages,
@@ -75,7 +55,6 @@ function messagesStatement(userId: string, agentId: string, before: string) {
               beforeOf(before),
             ),
           )
-          // Note that the page is taken by an order of its own, which the reader's declared order matches, and one row past it says an older page stands.
           .orderBy(desc(managerChatMessage.seq))
           .limit(MANAGER_CHAT_PAGE + 1),
       ),
