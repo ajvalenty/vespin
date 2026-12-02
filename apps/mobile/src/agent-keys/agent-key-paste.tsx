@@ -1,5 +1,3 @@
-// agent-key-paste.tsx -- a Claude token or an API key pasted, as a sheet: how to get the secret, the secure field it is pasted into, and Save, the panel's paste steps in iOS's own form.
-
 import {
   CREDENTIAL_WORDS,
   type CredentialProvider,
@@ -38,11 +36,9 @@ import { useHostActs } from "../host/host-provider.js";
 import { useWrite } from "../use-write.js";
 import { PASTE_KIND, type PasteKind } from "./agent-keys.js";
 
-/** The sheet's own words beside the shared ones. */
 const WORDS = {
   TOKEN_TITLE: "Claude plan",
   KEY_TITLE: (provider: CredentialProvider) => `${HARNESS_INFO[provider].keyName} API key`,
-  /** Why a Claude plan's token comes from a computer, as the panel's setup says it. */
   TOKEN_FOOTER:
     "Run it on any computer with Claude Code installed. It signs in with your Claude plan and prints a token.",
   KEY_FOOTER: (provider: CredentialProvider) =>
@@ -51,21 +47,10 @@ const WORDS = {
   CANCEL: "Cancel",
 } as const;
 
-/** What a flow finds the field by. */
 const SECRET_FIELD_ID = "agent-key-field";
 
 type Said = { words?: string };
 
-/**
- * The sheet: for a Claude plan, the command that prints its token, copied
- * by a long press as a code is; for an API key, the provider's page that
- * makes one, opened in the app's Safari sheet; then the secure field, and
- * Save in the bar. A paste no key could be is refused as the provider's
- * own invalid one, unsent; the service's refusal stands under the field in
- * its words, the paste kept; a key kept closes the sheet, its row then
- * standing in the list beneath. The secret is sent once and held nowhere
- * but the field.
- */
 export function AgentKeyPaste({
   provider,
   kind,
@@ -188,7 +173,6 @@ export function AgentKeyPaste({
               }
               onWords={(words) => {
                 setPasted(words);
-                // A refusal speaks of the paste it refused, so an edit lets it go.
                 save.clear();
               }}
               autoFocus
