@@ -1,20 +1,3 @@
-/**
- * manager-create.ts -- `create_manager`: a Manager a Manager makes for the member who asked it for one, on the app's own New Manager path.
- *
- * The Manager is made by `startManager`, the one function the app's
- * `createManager` runs, so it is refused and kept as one made at New
- * Manager is: in the calling Manager's own workspace, as the member who
- * asked for the turn under way (`askingMember`, its owner standing in only
- * where no member asked), who owns it and pays for it, in the cloud, under
- * the call's own key, so a call run again makes one. Its model and effort
- * are the ones named or else that member's own default, as New Manager
- * draws it (`acceptedAgentChoice`); like every Manager, it works in the
- * workspace's repositories. A first message, where one is given, is
- * handed to it as `message_agent` hands one, from the calling Manager, and
- * opens its first turn. The answer names the new Manager by its id and its
- * mention link.
- */
-
 import { AGENT_TOOL } from "@repo/features/agent-tools";
 import { AGENT_KIND, AGENT_MACHINE } from "@repo/features/agent-wire";
 import { managerFacePickSchema } from "@repo/features/manager-face";
@@ -49,7 +32,6 @@ import {
 import { startManager } from "./manager-start.js";
 import { acceptedAgentChoice } from "./start.js";
 
-/** Why `create_manager` made nothing, in words the model can act on. */
 const CREATE_MANAGER_REFUSAL = {
   UNREADABLE:
     "Not made: pass a name, and optionally a face, a model with its " +
@@ -91,7 +73,6 @@ const CREATE_MANAGER_INPUT = Schema.Struct({
 
 const readCreate = Schema.decodeUnknownResult(CREATE_MANAGER_INPUT);
 
-/** `create_manager` as a Manager is offered it: its name, its words, and its input. */
 export const CREATE_MANAGER_TOOL = {
   name: AGENT_TOOL.CREATE_MANAGER,
   description:
@@ -100,12 +81,6 @@ export const CREATE_MANAGER_TOOL = {
   inputSchema: CREATE_MANAGER_INPUT,
 } as const;
 
-/**
- * The choice the Manager runs on, read as the asking member's: the one
- * named, or their own default, either checked against the models they are
- * offered; or why it is refused, with every model offered where the
- * catalog refused it.
- */
 const acceptedAgentChoiceOf = (asker: string, named: ModelChoice | undefined) =>
   acceptedAgentChoice(asker, named).pipe(
     Effect.map((choice) => Result.succeed(choice)),
@@ -122,14 +97,12 @@ const acceptedAgentChoiceOf = (asker: string, named: ModelChoice | undefined) =>
     ),
   );
 
-/** One call of `create_manager`: a Manager made in the caller's workspace as the member who asked, handed the first message where one is given, or why nothing was made. */
 export function runCreateManager(
   call: AgentCall,
   input: UnparsedWireValue,
 ): Effect.Effect<WireRecord, never, AgentToolServices> {
   const asked = readCreate(input);
 
-  // A choice is one thing: a model without its effort, or the reverse, names nothing to run on.
   if (
     Result.isFailure(asked) ||
     (asked.success.model === undefined) !== (asked.success.effort === undefined)
@@ -150,7 +123,6 @@ export function runCreateManager(
 
       if (Option.isNone(workspace)) return agentToolRejected(AGENT_TOOL_REFUSAL.NO_WORKSPACE);
 
-      // The Manager is the asking member's, as one they made at New Manager would be.
       const asker = yield* askingMember(call.caller);
 
       const named =
@@ -158,7 +130,6 @@ export function runCreateManager(
           ? undefined
           : { model: made.model, effort: made.effort };
 
-      // Note that the choice is read as the asker's, so one left out is their own default, as New Manager draws it.
       const choice = yield* acceptedAgentChoiceOf(asker, named);
 
       if (Result.isFailure(choice)) return agentToolRejected(choice.failure);
