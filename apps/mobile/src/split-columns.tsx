@@ -445,9 +445,10 @@ function columnMetrics(
 }
 
 /**
- * The widths while the Inbox feed stands alone in the page column beside
- * the sidebar (`useFeedStandsAlone`), as Reminders stands a list beside its
- * lists: the sidebar's as the reader's text size stands them, and the list
+ * The widths while a place's page stands alone in the page column beside
+ * the sidebar (`useListStandsAside`), Tasks' as the desktop stands a task
+ * beside its sidebar's tree and the Inbox feed's as Reminders stands a list
+ * beside its lists: the sidebar's as the reader's text size stands them, and the list
  * column at no width, which a person cannot drag open, with no floor of the
  * page's set beside it. Note that the split view stays three columns and its
  * list column only stands aside, because UIKit's three-column split view has
@@ -480,7 +481,7 @@ function useRootColumnWidth(base: ColumnWidth): ColumnWidth {
   return listColumnWidth(base, fontScale, width, Dimensions.get("screen"));
 }
 
-/** The root split view's column widths as the window and the reader's text size stand, the list column standing aside while the Inbox feed stands alone (`feedAlone`). */
+/** The root split view's column widths as the window and the reader's text size stand, the list column standing aside while a place stands its page alone beside the sidebar (`feedAlone`, `useListStandsAside`): Tasks, and the Inbox feed. */
 export function useColumnWidths(feedAlone: boolean) {
   const sidebar = useRootColumnWidth(SIDEBAR_WIDTH);
   const list = useRootColumnWidth(LIST_WIDTH);

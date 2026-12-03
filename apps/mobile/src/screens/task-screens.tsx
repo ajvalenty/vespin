@@ -161,13 +161,13 @@ import {
   GLYPH,
   type Glyph,
   glyphSymbol,
+  isMenuEntry,
   KIND_BADGE,
   LEAD_COLUMN,
   LINK_ROW_LOOK,
   LINK_ROW_TONE,
   LIST_LOOK,
   LinkRow,
-  ListColumn,
   type ListLook,
   ListRow,
   ListSection,
@@ -223,12 +223,13 @@ import {
 } from "@repo/ui-native";
 import { useQuery } from "@tanstack/react-query";
 import { setStringAsync } from "expo-clipboard";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   type ComponentProps,
   createContext,
   type ReactElement,
   type ReactNode,
+  useCallback,
   useContext,
   useDeferredValue,
   useEffect,
@@ -262,12 +263,13 @@ import { TAB_ROOT_SEARCH, useListSearchField } from "../search-field.js";
 import { SettingsBarButton, useRailSwitcher } from "../settings-button.js";
 import { APP_SIDEBAR } from "../sidebar-shown.js";
 import { SidebarTasksContext } from "../sidebar-tasks.js";
-import { TabColumns, useListOverEmptyPage } from "../split-columns.js";
+import { TabColumns } from "../split-columns.js";
 import {
+  landOn,
   SPLIT_TAB,
+  useHandings,
   useHandToSplit,
-  usePickInPlace,
-  useSplitPicked,
+  useLanded,
   useSplitSelection,
 } from "../split-route.js";
 import { stackBarMenu } from "../stack-bar-menu.js";
@@ -597,6 +599,25 @@ function barSubmenu(submenu: RowSubmenu): BarMenu {
       destructive: action.tone === ROW_ACTION_TONE.DESTRUCTIVE,
       onPress: action.onPress,
     })),
+  };
+}
+
+function rowSubmenuOf(menu: BarMenu): RowSubmenu | undefined {
+  if (menu.disabled === true) return undefined;
+
+  const groups = menu.groups ?? [];
+
+  const within = [
+    ...(menu.submenus ?? []),
+    ...groups.flatMap((group) => group.items.filter(isMenuEntry)),
+  ];
+
+  return {
+    label: menu.label,
+    symbol: menu.symbol,
+    choices: [...menu.choices, ...groups.flatMap((group) => group.choices ?? [])],
+    submenus: within.flatMap((submenu) => present(rowSubmenuOf(submenu))),
+    actions: rowActions(menu.actions),
   };
 }
 
@@ -1271,11 +1292,13 @@ function MyTasksSection({
   hold,
   count,
   foldable,
+  viewOptions,
 }: {
   readonly listing: TasksListing;
   readonly hold: TreeHold;
   readonly count: number;
   readonly foldable: boolean;
+  readonly viewOptions?: RowSubmenu | undefined;
 }) {
   const make = listing.placing.newSection;
 
@@ -1288,10 +1311,15 @@ function MyTasksSection({
           onPress: () => askNewSection({ newSection: make }),
         };
 
+  const menu = [
+    ...(act === undefined ? [] : [[{ ...act, tone: ROW_ACTION_TONE.NEUTRAL }]]),
+    ...(viewOptions === undefined ? [] : [[viewOptions]]),
+  ];
+
   return (
     <ListSection
       title={listing.tree.tasksHead}
-      menu={act === undefined ? undefined : [[{ ...act, tone: ROW_ACTION_TONE.NEUTRAL }]]}
+      menu={menu.length === 0 ? undefined : menu}
       count={count}
       foldable={foldable}
       folded={foldable && hold.tasksFolded}
@@ -1520,6 +1548,22 @@ function treeEmpty(tree: TaskTree): boolean {
   return treeGroups(tree).every((group) => group.rows.length === 0);
 }
 
+function useTreeNewAbove(
+  home: HomeGroups<ListedAgent>,
+  workspaceId: string | undefined,
+  hold: TreeHold,
+) {
+  return useMemo(
+    () => ({
+      keys: newAboveKeys(home, home.tree),
+      rising: unreadTaskIds(home),
+      shown: shownTaskIds(home, hold),
+      narrowing: [workspaceId],
+    }),
+    [home, hold, workspaceId],
+  );
+}
+
 type TasksTreeProps = {
   readonly listing: TasksListing;
   readonly hold: TreeHold;
@@ -1548,15 +1592,7 @@ function TasksTree({ listing, hold, look, search, selected, onSelect, onRefresh 
 
   const found = listing.found;
 
-  const newAbove = useMemo(
-    () => ({
-      keys: newAboveKeys(home, tree),
-      rising: unreadTaskIds(home),
-      shown: shownTaskIds(home, hold),
-      narrowing: [listing.workspace?.id],
-    }),
-    [home, tree, hold, listing.workspace?.id],
-  );
+  const newAbove = useTreeNewAbove(home, listing.workspace?.id, hold);
 
   if (search.trim() !== "") {
     if (found.length === 0) {
@@ -1617,10 +1653,12 @@ function TreeSections({
   listing,
   hold,
   home,
+  viewOptions,
 }: {
   readonly listing: TasksListing;
   readonly hold: TreeHold;
   readonly home: HomeGroups<ListedAgent>;
+  readonly viewOptions?: RowSubmenu | undefined;
 }) {
   const { tree } = home;
 
@@ -1649,6 +1687,7 @@ function TreeSections({
         hold={hold}
         count={underMyTasks}
         foldable={underMyTasksAny}
+        viewOptions={viewOptions}
       />
       {myTasksFolded ? null : (
         <PartedSections>
@@ -3430,7 +3469,9 @@ function OverviewPage({
   drawn,
   chrome,
   onHeadUnderBar,
+  opened = true,
 }: {
+  readonly opened?: boolean | undefined;
   readonly chrome?: InlineChrome | undefined;
   readonly onHeadUnderBar?: ((under: boolean) => void) | undefined;
   readonly overview: TaskOverview;
@@ -3443,7 +3484,11 @@ function OverviewPage({
   const openCommentThread = useOpenCommentThread();
   const { task, document } = overview;
   useScreenActivity((workspaces) => taskActivity(task, workspaces));
-  useNoteOpened({ kind: SEARCH_FOUND_KIND.TASKS, id: task.id, workspaceId: task.workspaceId });
+  useNoteOpened(
+    opened
+      ? { kind: SEARCH_FOUND_KIND.TASKS, id: task.id, workspaceId: task.workspaceId }
+      : undefined,
+  );
   const described = drawn === DESCRIPTION_DRAWN.WHOLE;
 
   const comments = useTaskCommentsRead(task.id);
@@ -3629,6 +3674,7 @@ function useTaskDetail(
   selected: string | undefined,
   doors: TaskDetailDoors,
   chrome: InlineChrome,
+  opened = true,
 ): TaskDetail {
   const newSubTask = useNewSubTask();
   const newAgent = useNewAgent();
@@ -3643,8 +3689,8 @@ function useTaskDetail(
   const keeping = useKeeping();
   const { refreshTasks } = useInboxActs();
   const drawn = useDetailDescriptionDrawn(overview?.task.id);
-  useTaskReadOnOpen(overview?.task.id);
-  useSurfaceOpen(selected === undefined ? undefined : PRODUCT_SURFACE.TASK, selected);
+  useTaskReadOnOpen(opened ? overview?.task.id : undefined);
+  useSurfaceOpen(selected === undefined || !opened ? undefined : PRODUCT_SURFACE.TASK, selected);
 
   const detail =
     overview !== undefined ? (
@@ -3656,6 +3702,7 @@ function useTaskDetail(
           asking={asking}
           drawn={drawn}
           chrome={chrome}
+          opened={opened}
         />
       </InlineFoot>
     ) : selected === undefined ? (
@@ -3756,17 +3803,118 @@ function TasksSplitScreen({
   );
 }
 
-export function TasksListColumn() {
-  const shared = useContext(SharedTasksContext);
-  const selected = useSplitPicked(SPLIT_TAB.TASKS);
-  const pick = usePickInPlace(SPLIT_TAB.TASKS);
+function mostRecentTask(tree: TaskTree): string | undefined {
+  let recent: TaskSummary | undefined;
 
-  if (shared === undefined)
-    throw new Error("An iPad's task list stands under SidebarTasksProvider.");
+  for (const group of treeGroups(tree)) {
+    for (const { task } of group.rows) {
+      if (recent === undefined || task.updatedAt > recent.updatedAt) recent = task;
+    }
+  }
 
-  const list = tasksListColumn(shared.screen, shared.hold, selected, pick);
+  return recent?.id;
+}
 
-  return <ListColumn view={list.view} bar={list.bar} />;
+function useOpenOnMostRecent(
+  selected: string | undefined,
+  recent: string | undefined,
+  select: (id: string) => void,
+): void {
+  const latest = useRef(select);
+
+  useEffect(() => {
+    latest.current = select;
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (selected === undefined && recent !== undefined) latest.current(recent);
+    }, [selected, recent]),
+  );
+}
+
+type PickMadeIn = {
+  readonly id: string | undefined;
+  readonly workspaceId: string | undefined;
+  readonly handings: number;
+};
+
+function treeHolds(tree: TaskTree, taskId: string): boolean {
+  return treeGroups(tree).some((group) => group.rows.some(({ task }) => task.id === taskId));
+}
+
+function useSelectedInWorkspace(
+  selected: string | undefined,
+  workspaceId: string | undefined,
+  tree: TaskTree,
+) {
+  const handings = useHandings(SPLIT_TAB.TASKS);
+
+  const [madeIn, setMadeIn] = useState<PickMadeIn>({ id: selected, workspaceId, handings });
+
+  useEffect(() => {
+    const stale =
+      madeIn.id !== selected ||
+      madeIn.handings !== handings ||
+      (madeIn.workspaceId === undefined && workspaceId !== undefined);
+
+    if (stale) setMadeIn({ id: selected, workspaceId, handings });
+  }, [selected, workspaceId, handings, madeIn]);
+
+  const aside =
+    selected !== undefined &&
+    madeIn.id === selected &&
+    madeIn.handings === handings &&
+    madeIn.workspaceId !== undefined &&
+    workspaceId !== undefined &&
+    madeIn.workspaceId !== workspaceId &&
+    !treeHolds(tree, selected);
+
+  return aside ? undefined : selected;
+}
+
+function TasksPage({
+  selected,
+  select,
+  screen,
+}: {
+  readonly selected: string | undefined;
+  readonly select: (id: string) => void;
+  readonly screen: TasksScreenState;
+}) {
+  const chrome = useInlineChrome();
+  const { tree, workspace } = screen.listing;
+  const recent = mostRecentTask(tree);
+  const current = useSelectedInWorkspace(selected, workspace?.id, tree);
+  const landed = useLanded(SPLIT_TAB.TASKS);
+  const opened = current !== undefined && current !== landed;
+  const { detail, detailBar } = useTaskDetail(current ?? recent, screen.listing, chrome, opened);
+  const pageBar = useDetailColumnBar(detailBar);
+  const build = useSplitBuild();
+  const status = useTasksReadStatus();
+  const read = useWholeListRead() ? status : TASKS_READ.READING;
+
+  useOpenOnMostRecent(selected, recent, (id) => {
+    select(id);
+    landOn(SPLIT_TAB.TASKS, id);
+  });
+
+  const empty =
+    current === undefined && recent === undefined
+      ? (notRead(read, screen.refreshTasks) ?? (
+          <EmptyState title={WORDS.NO_TASKS} symbol={GLYPH.TASK} />
+        ))
+      : undefined;
+
+  return (
+    <InlineSplitView
+      build={build}
+      sidebar={null}
+      detail={empty ?? detail}
+      detailBar={pageBar}
+      chrome={chrome}
+    />
+  );
 }
 
 type SharedTasks = { readonly screen: TasksScreenState; readonly hold: TreeHold };
@@ -3779,8 +3927,19 @@ export function SidebarTasksProvider({ children }: { readonly children: ReactNod
   const hold = useTreeHold();
   const home = useHomeGroups(screen.listing.tree, NO_MANAGERS);
   const shared = useMemo(() => ({ screen, hold }), [screen, hold]);
+  const newAbove = useTreeNewAbove(home, screen.listing.workspace?.id, hold);
 
-  const tasks = { sections: <TreeSections listing={screen.listing} hold={hold} home={home} /> };
+  const tasks = {
+    newAbove,
+    sections: (
+      <TreeSections
+        listing={screen.listing}
+        hold={hold}
+        home={home}
+        viewOptions={rowSubmenuOf(screen.viewMenu)}
+      />
+    ),
+  };
 
   return (
     <SharedTasksContext value={shared}>
@@ -3798,14 +3957,12 @@ function TasksSharedRoot() {
   const sizeClass = useWindowSizeClass();
   const { selected, select } = useSplitSelection(SPLIT_TAB.TASKS);
 
-  useListOverEmptyPage(selected === undefined);
-
   if (shared === undefined) throw new Error("An iPad's Tasks stands under SidebarTasksProvider.");
 
   const { screen, hold } = shared;
 
   return sizeClass === WINDOW_SIZE_CLASS.REGULAR ? (
-    <TasksSplitScreen selected={selected} select={select} screen={screen} hold={hold} />
+    <TasksPage selected={selected} select={select} screen={screen} />
   ) : (
     <TasksStackList screen={screen} hold={hold} />
   );
