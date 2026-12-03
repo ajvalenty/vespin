@@ -1,4 +1,5 @@
 import { type AgentFork, FORK_WORDS, forkChoice } from "@repo/features/agent-fork-model";
+import { runsGoal } from "@repo/features/agent-goal-model";
 import { AGENT_BOUNDS, type AgentAttachment, hasWordsOrFiles } from "@repo/features/agent-wire";
 import {
   automationAgentBrief,
@@ -6,11 +7,13 @@ import {
 } from "@repo/features/automation-agent-brief";
 import { FAILURE_REASON } from "@repo/features/failure-remedy";
 import { wordsWithoutMarkers } from "@repo/features/file-marker";
+import { harnessOfProvider } from "@repo/features/harness-spec";
 import { iosAgentRoute, iosAppRouteOf } from "@repo/features/ios-app-links";
 import { LINK_DESTINATION } from "@repo/features/link-grammar";
-import { agentName } from "@repo/features/model-label";
+import { agentName, providerOf } from "@repo/features/model-label";
 import { cardTitle } from "@repo/features/plain-words";
 import { REPLY_BUTTON_ACTION } from "@repo/features/reply-button-wire";
+import { SLASH_COMMAND } from "@repo/features/slash-command";
 import { type SuggestionRefusal, sentOf, suggestedChoice } from "@repo/features/suggestion-model";
 import { NO_REPOSITORY } from "@repo/features/task-list-model";
 import { REMOVE_RELATION, TASK_RELATION_MENU } from "@repo/features/task-relation-model";
@@ -96,6 +99,7 @@ import { type KeptPictures, useAttachedPictures } from "../use-attached-pictures
 import { useComposerPills } from "../use-composer-pills.js";
 import { useDictation } from "../use-dictation.js";
 import { DISCARD_WORDS, type KeptWords, useKeptWords } from "../use-kept-words.js";
+import { ranTypedCommand, type SkillCommands } from "../use-skill-offer.js";
 import { useWrite } from "../use-write.js";
 import { type NewAgentTalk, useNewAgentTalk } from "../voice-call.js";
 
@@ -286,6 +290,32 @@ function StartModelSheet({
 
   return (
     <ModelChoiceSheet presented={presented} onDismiss={onDismiss} {...startModelChoices(pick)} />
+  );
+}
+
+function useStartCommands(
+  pick: ModelPick,
+  onShown: (shown: boolean) => void,
+  startsGoal: boolean,
+): SkillCommands {
+  const model = pick.models.length > 0;
+  const shown = pick.shown?.model;
+
+  const provider =
+    (shown === undefined ? undefined : providerOf(shown)) ??
+    pick.models.find((option) => option.id === pick.model)?.provider;
+
+  const runtime = provider === undefined ? undefined : harnessOfProvider(provider);
+  const goal = startsGoal && runsGoal(runtime);
+
+  return useMemo(
+    () => ({
+      reach: { model, session: false, goal },
+      onRun: (name) => {
+        if (name === SLASH_COMMAND.MODEL) onShown(true);
+      },
+    }),
+    [model, goal, onShown],
   );
 }
 
@@ -705,11 +735,13 @@ export function NewAgentScreen({
   const sheet = useSheetStart(kept, setNote);
   const closing = useClosingStart(kept, setNote, LANDING.AGENT);
   const starting = sheet.starting || closing.starting;
+  const commands = useStartCommands(pick, setModelsShown, fork === undefined);
 
   const pills = useComposerPills(
     { words: prompt, onWords: setPrompt, pictures },
     { workspaceId: startsOn?.workspaceId, taskId: startsOn?.id },
     { taskId },
+    commands,
   );
 
   const startSuggested = async (
@@ -743,6 +775,7 @@ export function NewAgentScreen({
   );
 
   const start = (typed: string): boolean => {
+    if (ranTypedCommand(typed, commands)) return true;
     const asked = typed.trim();
 
     if (fork === undefined && !hasWordsOrFiles(asked, pictures.files)) return false;
@@ -1173,6 +1206,8 @@ export function NewTaskScreen({
   const tree = inTree(relation.relation) ? relation.task : undefined;
   const skillsRepository = tree === undefined ? repository.picked : (tree.repository ?? undefined);
 
+  const commands = useStartCommands(pick, setModelsShown, !forAutomation);
+
   const pills = useComposerPills(
     { words: prompt, onWords: setPrompt, pictures },
     { workspaceId, taskId: undefined, repository: skillsRepository },
@@ -1181,6 +1216,7 @@ export function NewTaskScreen({
       : skillsRepository === undefined
         ? { workspaceId }
         : { workspaceId, repository: skillsRepository },
+    commands,
   );
 
   const unreached =
@@ -1200,6 +1236,7 @@ export function NewTaskScreen({
   );
 
   const start = (typed: string): boolean => {
+    if (ranTypedCommand(typed, commands)) return true;
     const words = typed.trim();
 
     if (!hasWordsOrFiles(words, pictures.files) || pictures.opening) return false;

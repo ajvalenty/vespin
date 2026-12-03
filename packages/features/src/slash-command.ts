@@ -53,3 +53,78 @@ export function leadingCommand(text: string): LeadingCommand | undefined {
 export function isSlashCommand(name: string): name is SlashCommand {
   return Object.values(SLASH_COMMAND).some((command) => command === name);
 }
+
+/** What a command does, as the `/` list's row and its card say it, and the alias that names it too. */
+interface CommandEntry {
+  readonly detail: string;
+  readonly alias?: SlashCommand;
+}
+
+/** Each command's words, as every client's `/` list and the panel's card say them. */
+export const COMMAND_WORDS = {
+  [SLASH_COMMAND.MODEL]: { detail: "Change the model" },
+  [SLASH_COMMAND.COMPACT]: { detail: "Summarize to free up context" },
+  [SLASH_COMMAND.CLEAR]: { detail: "Start a fresh session", alias: SLASH_COMMAND.NEW },
+  [SLASH_COMMAND.NEW]: { detail: "Start a fresh session" },
+  [SLASH_COMMAND.GOAL]: { detail: "Keep working until a condition holds" },
+} as const satisfies Record<SlashCommand, CommandEntry>;
+
+/** The commands the `/` list offers, in its order, `/new` named by `/clear`'s alias rather than a row of its own. */
+const LISTED_COMMANDS = [
+  SLASH_COMMAND.MODEL,
+  SLASH_COMMAND.COMPACT,
+  SLASH_COMMAND.CLEAR,
+  SLASH_COMMAND.GOAL,
+] as const satisfies readonly SlashCommand[];
+
+/** Which of the commands a box runs: `/model` where it stands beside a model chip, the ones that act on a session where its agent has one to compact or clear, and `/goal` there or where the box starts an agent on its words. */
+export interface CommandReach {
+  readonly model: boolean;
+  readonly session: boolean;
+  readonly goal: boolean;
+}
+
+/** Whether a box runs a command, by name or by alias: `/model` beside its chip, `/goal` where a goal may be set, the rest on a session. */
+export function runsCommand(name: SlashCommand, reach: CommandReach): boolean {
+  if (name === SLASH_COMMAND.MODEL) return reach.model;
+
+  return name === SLASH_COMMAND.GOAL ? reach.goal : reach.session;
+}
+
+/** The listed commands the box reaches that the `/` word's query finds, by name or by alias. */
+export function matchingCommands(query: string, reach: CommandReach): readonly SlashCommand[] {
+  const typed = query.toLowerCase();
+
+  return LISTED_COMMANDS.filter((name) => {
+    const entry: CommandEntry = COMMAND_WORDS[name];
+    const found = name.startsWith(typed) || (entry.alias?.startsWith(typed) ?? false);
+
+    return found && runsCommand(name, reach);
+  });
+}
+
+/**
+ * The command the box's words run rather than send, typed as their first
+ * word: `/model`, whatever follows it, which is dropped as its picker opens,
+ * since the agent would only read it as a stray line; or `/clear` and `/new`
+ * typed alone. `/compact` and `/goal` go as the message's words, which the
+ * service reads, so none is answered for them.
+ */
+export function typedCommand(text: string, reach: CommandReach): SlashCommand | undefined {
+  const typed = leadingCommand(text);
+
+  if (typed === undefined || !isSlashCommand(typed.name)) return undefined;
+
+  if (typed.name === SLASH_COMMAND.MODEL) return reach.model ? typed.name : undefined;
+
+  if (typed.name === SLASH_COMMAND.CLEAR || typed.name === SLASH_COMMAND.NEW) {
+    return reach.session && typed.words === "" ? typed.name : undefined;
+  }
+
+  return undefined;
+}
+
+/** The words a `/compact` or a `/goal` chosen from the list writes in the box: its name, then whatever followed the command the words opened with, so what to keep or the goal's condition is typed after it. */
+export function commandLine(name: SlashCommand, text: string): string {
+  return `/${name} ${leadingCommand(text)?.words ?? ""}`;
+}

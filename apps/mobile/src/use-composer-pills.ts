@@ -14,7 +14,7 @@ import { useMemo } from "react";
 import type { AttachedPictures } from "./use-attached-pictures.js";
 import { type MentionsState, useComposerMentions } from "./use-mention-offer.js";
 import { usePillField } from "./use-pill-field.js";
-import { type SkillsState, useSkillOffer } from "./use-skill-offer.js";
+import { type SkillCommands, type SkillsState, useSkillOffer } from "./use-skill-offer.js";
 
 /**
  * The field's pills with what an `@` and a `/` offer handed to its native
@@ -74,7 +74,8 @@ function useOfferPills(
  * The pills of a composer whose words are `words` and whose files are
  * `pictures` (`usePillField`), with what an `@` typed there offers in
  * `place` (`useComposerMentions`) and what a `/` offers from `skills`'
- * place (`useSkillOffer`), none where it offers none. Every composer's
+ * place (`useSkillOffer`), none where it offers none, the box's own
+ * `commands` over the skills where it runs any. Every composer's
  * field reads its `@` and its `/` through this one door: the agent's box,
  * a Manager's thread, the Inbox's, New agent and New task.
  */
@@ -86,14 +87,17 @@ export function useComposerPills(
   },
   place: Parameters<typeof useComposerMentions>[0],
   skills: TasksSkillsParams | undefined,
+  commands?: SkillCommands | undefined,
 ): ComposerPills {
   const pillField = usePillField(field.words, field.onWords, field.pictures);
   const mentions = useComposerMentions(place, pillField.mentions);
+
   const offered = useSkillOffer(
     field.words,
     field.onWords,
     skills,
     pillField.mentions.focused === true,
+    commands,
   );
 
   return useOfferPills(pillField.pills, mentions, offered);

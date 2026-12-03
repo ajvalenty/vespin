@@ -1,3 +1,4 @@
+import { runsGoal } from "@repo/features/agent-goal-model";
 import { QUEUE_PAUSE } from "@repo/features/agent-queue-wire";
 import {
   pausedWords,
@@ -33,6 +34,7 @@ import {
   queueEditLeft,
 } from "@repo/features/queue-edit-model";
 import { letRefusedLineGo } from "@repo/features/refused-line-unsend";
+import { SLASH_COMMAND } from "@repo/features/slash-command";
 import { type SuggestionSendResult, suggestedWords } from "@repo/features/suggestion-model";
 import { agentStillWriting } from "@repo/features/task-agents-model";
 import { ACT_KIND } from "@repo/host/acts";
@@ -62,6 +64,7 @@ import { appStateQuery } from "../host/app-state-query.js";
 import { useHostActs } from "../host/host-provider.js";
 import { type HeldPicture, heldPictureOf, useAttachedPictures } from "../use-attached-pictures.js";
 import { useComposerPills } from "../use-composer-pills.js";
+import { ranTypedCommand, type SkillCommands } from "../use-skill-offer.js";
 import { useWrite } from "../use-write.js";
 import { keepDraft, keepThreadPictures, keptDraft, keptThreadPictures } from "./composer-drafts.js";
 import { suggestionGone } from "./use-suggestions.js";
@@ -188,6 +191,7 @@ export function useAgentComposer(
   onMessage?: (taken: Promise<boolean>) => void,
   offered?: SuggestedSend | undefined,
   thread?: string | undefined,
+  openModels?: (() => void) | undefined,
 ): AgentComposer {
   const acts = useHostActs();
   const write = useWrite();
@@ -266,10 +270,35 @@ export function useAgentComposer(
   const chatSending = chatHeld?.rows?.sending;
   const taskId = agent?.taskId ?? undefined;
 
+  const session = thread === undefined && !chat && suggested === undefined && agent !== undefined;
+  const reachesModel = openModels !== undefined;
+  const reachesGoal = runsGoal(agent?.runtime) && session;
+
+  const commands = useMemo(
+    (): SkillCommands => ({
+      reach: { model: reachesModel, session, goal: reachesGoal },
+      onRun: (name) => {
+        if (name === SLASH_COMMAND.MODEL) return openModels?.();
+
+        if (name !== SLASH_COMMAND.CLEAR && name !== SLASH_COMMAND.NEW) return;
+        setNote(undefined);
+        write(() => acts[ACT_KIND.AGENTS_CLEAR]({ agentId }), {
+          went: BUZZ.SUCCESS,
+          refused: (answer) =>
+            "failure" in answer ? messageFailureWords(answer.failure) : undefined,
+          unanswered: messageFailureWords(AGENT_CALL_FAILURE.UNANSWERED),
+          inPlace: setNote,
+        });
+      },
+    }),
+    [reachesModel, session, reachesGoal, openModels, write, acts, agentId],
+  );
+
   const pills = useComposerPills(
     { words, onWords: setWords, pictures },
     { workspaceId: agent?.workspaceId, taskId, agentId, repository: agent?.repository },
     taskId === undefined ? undefined : { taskId },
+    commands,
   );
 
   const mounted = useRef(true);
@@ -325,6 +354,8 @@ export function useAgentComposer(
 
   const send = (typed: string): boolean => {
     if (editing !== undefined) return sendEdit(QUEUE_EDIT_SEND.SAVE, typed);
+
+    if (rewriting === undefined && ranTypedCommand(typed, commands)) return true;
 
     if (rewriting !== undefined) {
       if (rewriting.line.cuts && typed.trim() !== "") {

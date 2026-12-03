@@ -535,6 +535,7 @@ function AgentComposerArea({
   call,
   otherCall,
   trailing,
+  openModels,
   ports,
   onOpenInbox,
   pullRequest,
@@ -556,6 +557,7 @@ function AgentComposerArea({
   readonly call: ComposerCall | undefined;
   readonly otherCall: ReturnType<typeof useStandingCallCard>;
   readonly trailing: ReactNode;
+  readonly openModels: (() => void) | undefined;
   readonly ports: AgentPortsDock | undefined;
   readonly onOpenInbox: () => void;
   readonly pullRequest: AgentPullRequest | undefined;
@@ -564,7 +566,18 @@ function AgentComposerArea({
 }) {
   rigAgentDrawn("composer");
   const threadsLine = useAgentThreadsLine(id);
-  const composer = useAgentComposer(id, agent, transcript, status, messageSent, suggested);
+
+  const composer = useAgentComposer(
+    id,
+    agent,
+    transcript,
+    status,
+    messageSent,
+    suggested,
+    undefined,
+    openModels,
+  );
+
   rigBusyRender(composer.words !== "");
   const dictated = useDictation(composer.words, composer.onWords);
   const said = useNewestNote([composer.note, dictated.note, note]);
@@ -1401,6 +1414,7 @@ const AgentConversation = memo(function AgentConversation({
       call={talk.call}
       otherCall={otherCall}
       trailing={chat ? undefined : box.trailing}
+      openModels={chat ? undefined : box.openModels}
       ports={box.ports}
     />
   );
