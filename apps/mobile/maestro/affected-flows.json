@@ -130,6 +130,15 @@
     },
     {
       "paths": [
+        "patches/react-native-screens",
+        "apps/mobile/src/split-columns.tsx",
+        "apps/mobile/src/place-standing.ts",
+        "apps/mobile/src/thread-panel.tsx"
+      ],
+      "flows": ["manager-chat-dock", "inbox-feed-open"]
+    },
+    {
+      "paths": [
         "*.md",
         "*.test.ts",
         "*.test.tsx",
@@ -146,7 +155,15 @@
     },
     {
       "paths": ["apps/mobile/scripts/simulator-screenshots.sh", "apps/mobile/maestro/warm/"],
-      "flows": ["skeleton", "navigation", "transcript-open", "sign-in", "notification", "tasks-search-open", "sender"]
+      "flows": [
+        "skeleton",
+        "navigation",
+        "transcript-open",
+        "sign-in",
+        "notification",
+        "tasks-search-open",
+        "sender"
+      ]
     },
     {
       "paths": ["apps/mobile/src/app/_layout.tsx", "apps/mobile/src/app/(app)/_layout.tsx"],

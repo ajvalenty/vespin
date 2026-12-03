@@ -1,4 +1,4 @@
-// place-standing.ts -- the place an iPad's sidebar has standing, and whether the Inbox feed stands alone in its page column, for the root split view and the bars over that column.
+// place-standing.ts -- the place an iPad's sidebar has standing, whether the Inbox feed stands alone in its page column, and what the bars over that column lead with, for the root split view and those bars.
 
 import { IOS_TAB, type IosTab, iosTabOfGroup } from "@repo/features/ios-app-links";
 import type { BarAction } from "@repo/ui-native";
@@ -6,7 +6,7 @@ import { useSegments } from "expo-router";
 import { useEffect, useState } from "react";
 import { useInboxShown } from "./inbox/inbox-shown.js";
 import { useInboxFeedOn } from "./inbox/use-inbox-feed.js";
-import { useShowSidebarAct } from "./split-columns.js";
+import { usePageAloneLead, useShowSidebarAct } from "./split-columns.js";
 import { tabGroupOf } from "./tab-route.js";
 
 /**
@@ -45,16 +45,19 @@ export function useFeedStandsAlone(): boolean {
 }
 
 /**
- * Show Sidebar for every page pushed over an iPad's Activity feed while the
- * sidebar is folded, as the feed's own bar leads with it (`InboxFeedPage`),
- * since the list column, whose bar holds it beside any other place's pages,
- * stands at no width beside the feed; none elsewhere. A page whose own
- * leading items replace the stack's, such as Select mode's Select all,
- * leads with it itself.
+ * Show Sidebar for an iPad's page wherever no other bar holds it: every page
+ * while the page stands alone (`usePageAloneLead`), as beside a Manager
+ * chat's open thread in an upright window, and every page over the Activity
+ * feed while the sidebar is folded, as the feed's own bar leads with it
+ * (`InboxFeedPage`), since the list column, whose bar holds it beside any
+ * other place's pages, stands at no width beside the feed; none elsewhere.
+ * A page whose own leading items replace the stack's, such as Select mode's
+ * Select all, leads with it itself.
  */
-export function useFeedPagesLead(): BarAction | undefined {
+export function usePageColumnLead(): BarAction | undefined {
   const showSidebar = useShowSidebarAct();
+  const pageAlone = usePageAloneLead();
   const feedAlone = useFeedStandsAlone();
 
-  return feedAlone ? showSidebar : undefined;
+  return pageAlone ?? (feedAlone ? showSidebar : undefined);
 }

@@ -124,7 +124,7 @@ function AppFrame() {
  * columns changes.
  */
 function AppSplitView({ placesStand }: { readonly placesStand: boolean }) {
-  const sidebar = useSplitSidebar();
+  const sidebar = useSplitSidebar(placesStand);
   const compose = useComposeAction();
   const inspector = useInspectorProps();
   const feedAlone = useFeedStandsAlone();

@@ -188,9 +188,13 @@ const LIST_ALONE_MODES: ReadonlySet<string> = new Set<SplitDisplayMode>([
 /**
  * Show Sidebar, in the system's own words and symbol, asking the root split
  * view to show its sidebar as the system's own button does. Note that it
- * stands only where that button can't (`ShowSidebarContext`): the list's
- * own bar, since the UIKit bar that would hold the system's is hidden, or a
- * page's bar where the list column stands no wider than nothing.
+ * stands only where that button can't (`ShowSidebarContext`,
+ * `PageAloneLeadContext`): the list's own bar, since the UIKit bar that
+ * would hold the system's is hidden, a page's bar where the list column
+ * stands no wider than nothing, or a page's bar while the page stands
+ * alone, as beside an open thread in an upright window, since the page
+ * column's UIKit bar stands aside there too (the app's react-native-screens
+ * patch), so the page's bar stands on the inspector's row.
  */
 const SHOW_SIDEBAR: BarAction = {
   label: "Show Sidebar",
@@ -200,6 +204,9 @@ const SHOW_SIDEBAR: BarAction = {
 
 /** Whether the root split view stands its list beside or over the page, which holds New task's compose (`ListComposeContext`); false wherever none stands, and while it is collapsed to one column or stands the page alone. */
 const ListStandsContext = createContext(false);
+
+/** Show Sidebar while the root split view stands the page alone beside the app's places, for the page's bar to lead with (`SHOW_SIDEBAR`); none otherwise. */
+const PageAloneLeadContext = createContext<BarAction | undefined>(undefined);
 
 /**
  * The least width the page is held at while nothing is widened, once a
@@ -302,13 +309,17 @@ function openingMode(): string {
 }
 
 /**
- * Whether the root split view stands its list with the sidebar folded, read
- * from the system's own display mode as it changes (the toggle, the swipe, a
- * turn of the iPad) and from its collapse to one column, where no list
- * stands beside the page, as the split view's props to hand it and the
- * Show Sidebar its list's bar leads with.
+ * Whether the root split view stands its list with the sidebar folded, or
+ * the page alone, read from the system's own display mode as it changes
+ * (the toggle, the swipe, a turn of the iPad, an open thread's inspector
+ * taking the list's room) and from its collapse to one column, where no
+ * list stands beside the page, as the split view's props to hand it and
+ * the Show Sidebar its list's bar, or the page's standing alone, leads
+ * with. Note that a page standing alone while the app's places don't
+ * (`placesStand`), as the sign-in, leads with none, since no sidebar
+ * stands to show.
  */
-export function useSplitSidebar() {
+export function useSplitSidebar(placesStand: boolean) {
   const [mode, setMode] = useState(openingMode);
   const [collapsed, setCollapsed] = useState(false);
   // The display mode a pick in the sidebar asked for, held only until the split view stands in it, so the toggle, the swipe, and a turn of the iPad keep the system's own choice after it.
@@ -325,6 +336,9 @@ export function useSplitSidebar() {
   return {
     /** Show Sidebar while the list stands with the sidebar folded, for its bar to lead with; none otherwise. */
     showSidebar: !collapsed && LIST_ALONE_MODES.has(mode) ? SHOW_SIDEBAR : undefined,
+    /** Show Sidebar while the page stands alone beside the app's places, for the page's bar to lead with; none otherwise. */
+    pageAloneLead:
+      placesStand && !collapsed && mode === DISPLAY_MODE.PAGE_ALONE ? SHOW_SIDEBAR : undefined,
     /** Whether the list stands beside or over the page, rather than the page alone or the split view collapsed to one column. */
     listStands: !collapsed && mode !== DISPLAY_MODE.PAGE_ALONE,
     /** The display mode a pick asked for, or the system's own choice. */
@@ -344,7 +358,9 @@ export function useSplitSidebar() {
  * What the root split view tells the columns under it, from its display
  * mode as `useSplitSidebar` reads it: what the list column's bar leads with,
  * Show Sidebar while the list stands with the sidebar folded
- * (`ShowSidebarContext`), then New task's `compose` (`ListComposeContext`).
+ * (`ShowSidebarContext`), then New task's `compose` (`ListComposeContext`),
+ * and what the page's bar leads with while the page stands alone
+ * (`PageAloneLeadContext`).
  */
 export function SplitSidebarProvider({
   sidebar,
@@ -357,9 +373,11 @@ export function SplitSidebarProvider({
 }) {
   return (
     <ListStandsContext value={sidebar.listStands}>
-      <ShowSidebarContext value={sidebar.showSidebar}>
-        <ListComposeContext value={compose}>{children}</ListComposeContext>
-      </ShowSidebarContext>
+      <PageAloneLeadContext value={sidebar.pageAloneLead}>
+        <ShowSidebarContext value={sidebar.showSidebar}>
+          <ListComposeContext value={compose}>{children}</ListComposeContext>
+        </ShowSidebarContext>
+      </PageAloneLeadContext>
     </ListStandsContext>
   );
 }
@@ -372,6 +390,11 @@ export function useListStands(): boolean {
 /** Show Sidebar while the root split view stands its list with the sidebar folded, for a bar to lead with where the system's own button can't stand, as `ListColumn`'s does; none while the sidebar stands, while the split view is collapsed, and wherever none stands. */
 export function useShowSidebarAct(): BarAction | undefined {
   return useContext(ShowSidebarContext);
+}
+
+/** Show Sidebar while the root split view stands the page alone beside the app's places, for the page's bar to lead with, since the page column's UIKit bar that would hold the system's own button stands aside; none otherwise. */
+export function usePageAloneLead(): BarAction | undefined {
+  return useContext(PageAloneLeadContext);
 }
 
 /** A list that keeps no say over whether it stands, such as one only an iPad draws, which always stands. */

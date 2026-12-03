@@ -17,7 +17,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useInboxChoosingOn } from "./inbox/inbox-choosing.js";
 import { standsAsDetailRoot } from "./menu-commands/window-back.js";
-import { useFeedPagesLead } from "./place-standing.js";
+import { usePageColumnLead } from "./place-standing.js";
 import { agentRouteBar, useAgentRouteBarReads } from "./screens/agent-screens.js";
 import { threadRouteBar } from "./screens/inbox-screens.js";
 import { APP_SIDEBAR } from "./sidebar-shown.js";
@@ -167,7 +167,7 @@ export function TabStack() {
   const rail = useSideRail();
   const compact = useWindowSizeClass() === WINDOW_SIZE_CLASS.COMPACT;
   const choosing = useInboxChoosingOn();
-  const feedLead = useFeedPagesLead();
+  const pageLead = usePageColumnLead();
 
   const stack = (
     <Stack
@@ -192,11 +192,11 @@ export function TabStack() {
           hidesTabs(route.name, choosing) && {
             unstable_nativeProps: { hidesBottomBarWhenPushed: true },
           }),
-        // Note that a page pushed over the iPad's Activity feed leads with Show Sidebar beside its back button while the sidebar is folded, as UIKit stands its own button beside a pushed page's Back, since the list column holding it elsewhere stands at no width; a page's own leading items replace it.
-        ...(feedLead !== undefined &&
+        // Note that a pushed page leads with Show Sidebar beside its back button wherever no other bar holds it (`usePageColumnLead`), the page standing alone or over the iPad's Activity feed with the sidebar folded, as UIKit stands its own button beside a pushed page's Back; a page's own leading items replace it.
+        ...(pageLead !== undefined &&
           !TAB_ROOTS.has(route.name) && {
             headerBackVisible: true,
-            unstable_headerLeftItems: () => [leadingItem(feedLead, colors.TEXT)],
+            unstable_headerLeftItems: () => [leadingItem(pageLead, colors.TEXT)],
           }),
         // Note that a Search result standing as its detail's root is said last, so a lead given its page above keeps its own items but never brings its Back again.
         ...(standsAsDetailRoot(route, APP_SIDEBAR && !compact) && {

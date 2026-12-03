@@ -24,7 +24,7 @@ import { useInboxFeedOn, useInboxTabBadge } from "../inbox/use-inbox-feed.js";
 import { useSettingsAccount } from "../settings-button.js";
 import { APP_SIDEBAR, useSidebarShown } from "../sidebar-shown.js";
 import { useSidebarTasks } from "../sidebar-tasks.js";
-import { stepSidebarAside, useListStands } from "../split-columns.js";
+import { stepSidebarAside, useListStands, usePageAloneLead } from "../split-columns.js";
 import { SPLIT_TAB, usePickInPlace, useSplitPicked } from "../split-route.js";
 import { tabGroupOf } from "../tab-route.js";
 import { useStandingCallCard } from "../voice-call.js";
@@ -215,8 +215,11 @@ export function NewTaskFloats({
 export function useDetailColumnBar(bar: ColumnBar | undefined): ColumnBar {
   const compose = useComposeAction();
   const listStands = useListStands();
+  const pageAlone = usePageAloneLead();
 
-  return { ...bar, lead: APP_SIDEBAR && listStands ? [] : [compose] };
+  if (APP_SIDEBAR && listStands) return { ...bar, lead: [] };
+
+  return { ...bar, lead: pageAlone === undefined ? [compose] : [pageAlone, compose] };
 }
 
 export function useSplitBuild(): number {
